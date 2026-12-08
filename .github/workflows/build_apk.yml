@@ -2,7 +2,7 @@
 
 on:
   push:
-    branches: [ feat/mobile-app ]
+    branches: [ main, feat/mobile-app ]
   workflow_dispatch:
 
 jobs:
