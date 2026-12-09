@@ -17,9 +17,7 @@ import {
 import PriorityMap from './components/PriorityMap';
 import AreaComparison from './components/AreaComparison';
 import DuplicateAlertBanner from './components/DuplicateAlertBanner';
-
-// Teammate 3 will uncomment this import once DispatchModal.jsx is pushed:
-// import DispatchModal from './components/DispatchModal';
+import DispatchModal from './components/DispatchModal';
 
 const TABS = [
   { id: 'ALL', label: 'All Cases' },
@@ -372,75 +370,18 @@ export default function App() {
         </section>
       </main>
 
-      {/* =====================================================================
-          TEAMMATE 3 INTEGRATION HOOK (Part B: DispatchModal.jsx)
-          Replace this placeholder drawer with:
-          {selectedComplaint && (
-            <DispatchModal
-              complaint={selectedComplaint}
-              onClose={() => setSelectedComplaint(null)}
-              onUpdateComplaint={(updated) => {
-                setComplaints((prev) =>
-                  prev.map((c) => (c.id === updated.id ? updated : c))
-                );
-                setSelectedComplaint(null);
-              }}
-            />
-          )}
-      ===================================================================== */}
+      {/* Teammate 3 Technician Dispatch & Case Closure Drawer */}
       {selectedComplaint && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex justify-end">
-          <div className="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 p-6 flex flex-col justify-between overflow-y-auto">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-                    Dispatch Hook Ready (Part B Slot)
-                  </span>
-                  <h3 className="text-lg font-bold text-slate-900">
-                    Ticket {selectedComplaint.id}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedComplaint(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2.5 py-1 rounded border border-slate-200"
-                >
-                  Close ✕
-                </button>
-              </div>
-
-              {selectedComplaint.photo_url && (
-                <img
-                  src={selectedComplaint.photo_url}
-                  alt="Reported fault"
-                  className="w-full h-44 object-cover rounded-lg border border-slate-200"
-                />
-              )}
-
-              <div className="space-y-2 text-xs">
-                <p>
-                  <strong className="text-slate-700">Zone:</strong> {selectedComplaint.area}
-                </p>
-                <p>
-                  <strong className="text-slate-700">Coordinates:</strong>{' '}
-                  {selectedComplaint.latitude}, {selectedComplaint.longitude}
-                </p>
-                <p>
-                  <strong className="text-slate-700">Citizen:</strong>{' '}
-                  {selectedComplaint.citizen_name} ({selectedComplaint.citizen_contact})
-                </p>
-                <p className="text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  {selectedComplaint.description}
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-200 text-xs text-slate-500">
-              Teammate 3: Mount <code>&lt;DispatchModal /&gt;</code> here to render Technician Dropdown, SMS Alert trigger, and Case Closure controls.
-            </div>
-          </div>
-        </div>
+        <DispatchModal
+          complaint={selectedComplaint}
+          onClose={() => setSelectedComplaint(null)}
+          onUpdateComplaint={(updated) => {
+            setComplaints((prev) =>
+              prev.map((c) => (c.id === updated.id ? updated : c))
+            );
+            setSelectedComplaint(null);
+          }}
+        />
       )}
     </div>
   );
