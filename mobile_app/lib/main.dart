@@ -15,47 +15,97 @@ class DiyaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const bgSlate = Color(0xFF0B1120);
+    const cardSlate = Color(0xFF111827);
+    const surfaceElevated = Color(0xFF1E293B);
+    const bescomAmber = Color(0xFFF59E0B);
+
     return MaterialApp(
-      title: 'Diya — Bengaluru Street Light Reporting',
+      title: 'DIYA — Bengaluru Street Light Portal',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF07090D),
-        primaryColor: const Color(0xFFFACC15),
+        scaffoldBackgroundColor: bgSlate,
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFFACC15),
+          primary: bescomAmber,
+          onPrimary: Color(0xFF0B1120),
           secondary: Color(0xFF10B981),
           tertiary: Color(0xFF38BDF8),
-          surface: Color(0xFF10151E),
+          surface: cardSlate,
+          surfaceContainerHighest: surfaceElevated,
+          outline: Color(0xFF1E293B),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF07090D),
+          backgroundColor: bgSlate,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
+          centerTitle: false,
+        ),
+        cardTheme: CardThemeData(
+          color: cardSlate,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF1E293B), width: 1),
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF131924),
+          fillColor: const Color(0xFF0F172A),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.white12),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF1E293B)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF1E293B)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: bescomAmber, width: 1.5),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: bescomAmber,
+            foregroundColor: const Color(0xFF0B1120),
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFFACC15),
-            foregroundColor: Colors.black,
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            backgroundColor: bescomAmber,
+            foregroundColor: const Color(0xFF0B1120),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
         ),
       ),
+      builder: (context, child) {
+        // Keeps an authentic phone frame on wide browser windows while filling 100% on Android
+        return Container(
+          color: const Color(0xFF060913),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: ClipRect(child: child),
+            ),
+          ),
+        );
+      },
       home: const AuthGate(),
     );
   }
@@ -135,125 +185,122 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFF1E293B)),
+        ),
         title: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: const Color(0xFFFACC15).withValues(alpha: 0.7),
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
                   width: 1.5,
                 ),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8.5),
+                borderRadius: BorderRadius.circular(8),
                 child: Image.asset(
                   'assets/icon/diya_icon.png',
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Column(
+            const SizedBox(width: 12),
+            const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [Color(0xFFFACC15), Color(0xFF34D399), Color(0xFF38BDF8)],
-                  ).createShader(bounds),
-                  child: const Text(
-                    'DIYA CITIZEN',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.4,
-                    ),
+                Text(
+                  'DIYA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
                   ),
                 ),
-                const Text(
-                  'BENGALURU • BESCOM',
+                Text(
+                  'BESCOM Bengaluru Civic Grid',
                   style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ],
         ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.35),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
+                SizedBox(width: 5),
+                Text(
+                  'LIVE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF34D399),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
       body: screens[_currentIndex],
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFACC15), Color(0xFF10B981), Color(0xFF38BDF8)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF10B981).withValues(alpha: 0.4),
-              blurRadius: 16,
-              spreadRadius: 1,
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Color(0xFF1E293B), width: 1)),
+        ),
+        child: NavigationBar(
+          height: 68,
+          backgroundColor: const Color(0xFF0F172A),
+          indicatorColor: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded, color: Color(0xFFF59E0B)),
+              label: 'Home',
             ),
-          ],
-        ),
-        child: FloatingActionButton(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          foregroundColor: Colors.black,
-          onPressed: () => setState(() => _currentIndex = 1),
-          child: const Icon(Icons.add_a_photo_rounded),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF0E131C),
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _navItem(Icons.dashboard_rounded, 'Home', 0, const Color(0xFF10B981)),
-              _navItem(Icons.report_problem_rounded, 'Report', 1, const Color(0xFFFACC15)),
-              const SizedBox(width: 40),
-              _navItem(Icons.track_changes_rounded, 'Track', 2, const Color(0xFF38BDF8)),
-              _navItem(Icons.person_rounded, 'Profile', 3, const Color(0xFF34D399)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem(IconData icon, String label, int index, Color activeColor) {
-    final active = _currentIndex == index;
-    return InkWell(
-      onTap: () => setState(() => _currentIndex = index),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: active ? activeColor : Colors.white54, size: 22),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: active ? FontWeight.bold : FontWeight.normal,
-                color: active ? activeColor : Colors.white54,
-              ),
+            NavigationDestination(
+              icon: Icon(Icons.add_a_photo_outlined),
+              selectedIcon:
+                  Icon(Icons.add_a_photo_rounded, color: Color(0xFFF59E0B)),
+              label: 'Report',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon:
+                  Icon(Icons.receipt_long_rounded, color: Color(0xFFF59E0B)),
+              label: 'My Tickets',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon:
+                  Icon(Icons.person_rounded, color: Color(0xFFF59E0B)),
+              label: 'Profile',
             ),
           ],
         ),
