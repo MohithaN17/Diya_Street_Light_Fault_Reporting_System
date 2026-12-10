@@ -1,6 +1,6 @@
 ﻿class ApiConfig {
-  static String baseUrl = 'https://your-render-url.onrender.com';
-  static bool useMockMode = true;
+  static String baseUrl = 'http://10.214.210.200:8000';
+  static bool useMockMode = false;
 
   static String get complaintsUrl => '$baseUrl/api/complaints';
   static String userComplaintsUrl(String contact) =>

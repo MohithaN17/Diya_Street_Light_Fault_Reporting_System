@@ -10,26 +10,22 @@ function normalizeStatus(status) {
   return LIFECYCLE_STEPS.includes(upper) ? upper : "PENDING";
 }
 
-function buildDefaultMessage(complaint, tech) {
+function buildDefaultMessage(complaint) {
   if (!complaint) return "";
   const lat = complaint.lat ?? complaint.latitude ?? "";
   const lng = complaint.lng ?? complaint.longitude ?? "";
   const mapsUrl =
     lat !== "" && lng !== ""
-      ? `https://www.google.com/maps?q=${lat},${lng}`
-      : "GPS coordinates pending";
+      ? `https://maps.google.com/?q=${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`
+      : "";
+  const priority = (complaint.priority || "MOD").toUpperCase();
+  const area = (complaint.area || "Bengaluru").slice(0, 22).trim();
+  const issue = (complaint.summary || complaint.description || "Light fault")
+    .slice(0, 32)
+    .trim();
 
-  return [
-    `[DIYA FAULT ALERT - ${complaint.id}]`,
-    `Priority: ${(complaint.priority || "MODERATE").toUpperCase()}`,
-    `Area: ${complaint.area || "Unknown Area"}`,
-    `Landmark: ${complaint.landmark || "N/A"}`,
-    `Issue: ${complaint.summary || complaint.description || "Street light fault"}`,
-    `Map: ${mapsUrl}`,
-    tech ? `Assigned To: ${tech.name}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const compact = `BESCOM DIYA #${complaint.id} [${priority}]: ${issue} - ${area}. ${mapsUrl}`.trim();
+  return compact.length <= 155 ? compact : `${compact.slice(0, 152)}...`;
 }
 
 export default function DispatchModal({
@@ -43,8 +39,8 @@ export default function DispatchModal({
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("PENDING");
   const [assignedTech, setAssignedTech] = useState(null);
-  const [loadingAction, setLoadingAction] = useState(null); // 'dispatch' | 'resolve' | 'close' | null
-  const [toast, setToast] = useState(null); // { type: 'success' | 'error', title: string, detail: string }
+  const [loadingAction, setLoadingAction] = useState(null);
+  const [toast, setToast] = useState(null);
 
   const selectedTech = useMemo(
     () => TECHNICIANS.find((t) => t.id === selectedTechId) || TECHNICIANS[0],
@@ -69,9 +65,8 @@ export default function DispatchModal({
         t.name === complaint.technician_name ||
         t.phone === complaint.technician_phone
     );
-    const initialTech = matchingTech || TECHNICIANS[0];
     if (matchingTech) setSelectedTechId(matchingTech.id);
-    setMessage(buildDefaultMessage(complaint, initialTech));
+    setMessage(buildDefaultMessage(complaint));
     setToast(null);
   }, [complaint]);
 
@@ -87,6 +82,10 @@ export default function DispatchModal({
 
   const isHighPriority = (complaint.priority || "").toUpperCase() === "HIGH";
 
+  const cleanDigits = (selectedTech?.phone || "").replace(/\D/g, "").slice(-10);
+  const whatsappHref = cleanDigits
+    ? `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(message)}`
+    : "#";
   const quickSmsHref = selectedTech?.phone
     ? `sms:${encodeURIComponent(selectedTech.phone)}?body=${encodeURIComponent(message)}`
     : "#";
@@ -98,8 +97,7 @@ export default function DispatchModal({
   const handleTechnicianChange = (e) => {
     const nextId = e.target.value;
     setSelectedTechId(nextId);
-    const nextTech = TECHNICIANS.find((t) => t.id === nextId);
-    setMessage(buildDefaultMessage(complaint, nextTech));
+    setMessage(buildDefaultMessage(complaint));
   };
 
   async function handleDispatchSms(e) {
@@ -129,12 +127,17 @@ export default function DispatchModal({
         throw new Error(errText || `HTTP ${res.status}`);
       }
 
+      const data = await res.json();
+      const smsMode = data?.sms_status?.mode;
+
       setStatus("ASSIGNED");
       setAssignedTech(selectedTech);
       showToast(
         "success",
-        "SMS Alert Sent & Technician Assigned",
-        `Dispatched to ${selectedTech.name} (${selectedTech.phone}). Complaint #${complaint.id} is now ASSIGNED.`
+        smsMode === "fast2sms_live"
+          ? "Live SMS Sent & Technician Assigned"
+          : "Dispatch Logged & Technician Assigned",
+        `Assigned to ${selectedTech.name} (${selectedTech.phone}) • ${message.length} chars. Use "Send via WhatsApp" for instant zero-cost mobile delivery.`
       );
       onStatusUpdated?.({
         ...complaint,
@@ -145,8 +148,8 @@ export default function DispatchModal({
     } catch (err) {
       showToast(
         "error",
-        "Could Not Send SMS via Backend",
-        `${err.message}. You can still use Quick Mobile SMS Fallback below during offline testing.`
+        "Could Not Reach Backend",
+        `${err.message}. You can still send via WhatsApp or Mobile SMS below.`
       );
     } finally {
       setLoadingAction(null);
@@ -203,7 +206,7 @@ export default function DispatchModal({
       showToast(
         "success",
         "Case Closed & Citizen Notified",
-        `Complaint #${complaint.id} is now CLOSED and confirmation was sent to ${complaint.citizenName || "the citizen"}.`
+        `Complaint #${complaint.id} is now CLOSED and confirmation was logged for ${complaint.citizenName || complaint.citizen_name || "the citizen"}.`
       );
       onStatusUpdated?.({ ...complaint, status: "CLOSED" });
     } catch (err) {
@@ -227,7 +230,7 @@ export default function DispatchModal({
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-800 bg-slate-900/95 px-6 py-4 backdrop-blur-xs">
           <div className="flex items-center gap-3">
             <span className="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-xs font-semibold text-cyan-300">
-              {complaint.id}
+              #{complaint.id}
             </span>
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide uppercase ${
@@ -252,7 +255,7 @@ export default function DispatchModal({
           </button>
         </div>
 
-        {/* Crisp Live Demo Toast / Feedback Banner */}
+        {/* Toast Banner */}
         {toast && (
           <div className="mx-6 mt-4">
             <div
@@ -322,9 +325,11 @@ export default function DispatchModal({
               <p className="mt-3 text-xs text-slate-300">
                 Currently assigned:{" "}
                 <span className="font-semibold text-cyan-300">
-                  {assignedTech.name}
-                </span>{" "}
-                ({assignedTech.phone})
+                  {typeof assignedTech === "string"
+                    ? assignedTech
+                    : assignedTech.name}
+                </span>
+                {assignedTech?.phone ? ` (${assignedTech.phone})` : ""}
               </p>
             )}
           </section>
@@ -337,7 +342,7 @@ export default function DispatchModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <p className="text-xs text-slate-400">Area / Ward</p>
+                <p className="text-xs text-slate-400">BESCOM Sub-Division</p>
                 <p className="text-sm font-semibold text-white">
                   {complaint.area || "—"}
                 </p>
@@ -365,8 +370,12 @@ export default function DispatchModal({
               <div>
                 <p className="text-xs text-slate-400">Citizen Name & Contact</p>
                 <p className="text-sm font-medium text-slate-200">
-                  {complaint.citizenName || "Anonymous Citizen"}
-                  {complaint.citizenPhone ? ` • ${complaint.citizenPhone}` : ""}
+                  {complaint.citizenName ||
+                    complaint.citizen_name ||
+                    "Anonymous Citizen"}
+                  {complaint.citizenPhone || complaint.citizen_contact
+                    ? ` • ${complaint.citizenPhone || complaint.citizen_contact}`
+                    : ""}
                 </p>
               </div>
 
@@ -387,13 +396,13 @@ export default function DispatchModal({
               </p>
             </div>
 
-            {complaint.photoUrl && (
+            {(complaint.photoUrl || complaint.photo_url) && (
               <div>
                 <p className="mb-2 text-xs text-slate-400">
                   Uploaded Fault Photo
                 </p>
                 <img
-                  src={complaint.photoUrl}
+                  src={complaint.photoUrl || complaint.photo_url}
                   alt={`Fault photo for ${complaint.id}`}
                   className="max-h-56 w-full rounded-lg border border-slate-800 object-cover"
                 />
@@ -401,13 +410,13 @@ export default function DispatchModal({
             )}
           </section>
 
-          {/* Technician Dispatch & Real SMS Trigger */}
+          {/* Technician Dispatch & Alert Trigger */}
           <form
             onSubmit={handleDispatchSms}
             className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/60 p-4"
           >
             <h3 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
-              Technician Dispatch & SMS Alert
+              Technician Dispatch & Alert
             </h3>
 
             <div>
@@ -432,15 +441,24 @@ export default function DispatchModal({
             </div>
 
             <div>
-              <label
-                htmlFor="dispatch-sms-box"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Dispatch SMS Message
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="dispatch-sms-box"
+                  className="text-xs font-medium text-slate-300"
+                >
+                  Compact Dispatch Alert (1-Part SMS)
+                </label>
+                <span
+                  className={`font-mono text-[11px] ${
+                    message.length <= 155 ? "text-emerald-400" : "text-amber-400"
+                  }`}
+                >
+                  {message.length}/155 chars
+                </span>
+              </div>
               <textarea
                 id="dispatch-sms-box"
-                rows={5}
+                rows={3}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-hidden"
@@ -454,15 +472,24 @@ export default function DispatchModal({
                 className="inline-flex items-center justify-center rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loadingAction === "dispatch"
-                  ? "Sending SMS..."
-                  : "Send SMS Alert & Assign"}
+                  ? "Dispatching..."
+                  : "Dispatch & Assign Technician"}
               </button>
 
               <a
-                href={quickSmsHref}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs font-semibold text-cyan-300 transition hover:bg-slate-700"
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
               >
-                Quick Mobile SMS Fallback
+                Send via WhatsApp
+              </a>
+
+              <a
+                href={quickSmsHref}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-700"
+              >
+                Mobile SMS App
               </a>
             </div>
           </form>

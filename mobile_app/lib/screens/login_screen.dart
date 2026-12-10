@@ -77,9 +77,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Center(
                       child: Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(26),
                           gradient: const LinearGradient(
                             colors: [
                               Color(0xFFFACC15), // Solar Yellow
@@ -102,10 +102,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.wb_incandescent_rounded,
-                          size: 42,
-                          color: Color(0xFF07090D),
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Image.asset(
+                              'assets/icon/diya_icon.png',
+                              fit: BoxFit.cover,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -131,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Smart Urban Grid & Streetlight Portal',
+                      'Bengaluru BESCOM Smart Streetlight Portal',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
@@ -172,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Connect to your ward lighting network',
+                            'Connect to your Bengaluru ward lighting network',
                             style: TextStyle(fontSize: 12, color: Colors.white54),
                           ),
                           const SizedBox(height: 18),

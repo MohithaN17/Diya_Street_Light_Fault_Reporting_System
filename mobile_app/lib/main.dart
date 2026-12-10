@@ -16,7 +16,7 @@ class DiyaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Diya — Street Light Reporting',
+      title: 'Diya — Bengaluru Street Light Reporting',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -138,30 +138,52 @@ class _HomeShellState extends State<HomeShell> {
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFACC15), Color(0xFF10B981), Color(0xFF38BDF8)],
+                border: Border.all(
+                  color: const Color(0xFFFACC15).withValues(alpha: 0.7),
+                  width: 1.5,
                 ),
               ),
-              child: const Icon(Icons.wb_incandescent_rounded,
-                  color: Colors.black, size: 18),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8.5),
+                child: Image.asset(
+                  'assets/icon/diya_icon.png',
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const SizedBox(width: 10),
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFFFACC15), Color(0xFF34D399), Color(0xFF38BDF8)],
-              ).createShader(bounds),
-              child: const Text(
-                'DIYA CITIZEN',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [Color(0xFFFACC15), Color(0xFF34D399), Color(0xFF38BDF8)],
+                  ).createShader(bounds),
+                  child: const Text(
+                    'DIYA CITIZEN',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
                 ),
-              ),
+                const Text(
+                  'BENGALURU • BESCOM',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

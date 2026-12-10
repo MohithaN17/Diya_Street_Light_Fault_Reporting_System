@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment secrets & local backend files
+.env
+backend/.env
+backend/venv/
+backend/__pycache__/
