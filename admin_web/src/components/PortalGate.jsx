@@ -94,7 +94,7 @@ export default function PortalGate({ onAuthenticated }) {
   const [liveComplaints, setLiveComplaints] = useState([]);
   const [gateNewCasePopup, setGateNewCasePopup] = useState(null);
 
-  const lastMaxIdRef = useRef(null);
+  const seenIdsRef = useRef(null);
 
   // Poll live backend complaints every 3s so newly reported locations & floating alerts appear on the gate
   useEffect(() => {
@@ -102,24 +102,42 @@ export default function PortalGate({ onAuthenticated }) {
     const syncLiveLocations = async () => {
       try {
         const res = await fetchComplaints();
-        if (active && Array.isArray(res.data)) {
-          const activeList = res.data.filter(
-            (c) => c.status !== 'CLOSED' && !c.is_verified_merged
-          );
-          setLiveComplaints(activeList);
+        // Ignore offline fallback (id: 1042) so it never blocks real Render ticket IDs
+        if (!active || res.isOfflineFallback || !Array.isArray(res.data)) return;
 
+        const activeList = res.data.filter(
+          (c) => c.status !== 'CLOSED' && !c.is_verified_merged
+        );
+        setLiveComplaints(activeList);
+
+        if (seenIdsRef.current === null) {
+          seenIdsRef.current = new Set(activeList.map((c) => Number(c.id)));
+          // Also pop up immediately if a mobile case arrived within the last 3 minutes
           if (activeList.length > 0) {
-            const maxId = Math.max(...activeList.map((c) => Number(c.id) || 0));
-            if (lastMaxIdRef.current !== null && maxId > lastMaxIdRef.current) {
-              const newest = activeList.find((c) => Number(c.id) === maxId);
-              if (newest) {
-                setGateNewCasePopup(newest);
-              }
+            const newest = [...activeList].sort(
+              (a, b) => Number(b.id) - Number(a.id)
+            )[0];
+            const createdMs = Date.parse(
+              newest.created_at?.endsWith('Z')
+                ? newest.created_at
+                : `${newest.created_at}Z`
+            );
+            if (!Number.isNaN(createdMs) && Date.now() - createdMs < 3 * 60 * 1000) {
+              setGateNewCasePopup(newest);
             }
-            lastMaxIdRef.current = maxId;
-          } else if (lastMaxIdRef.current === null) {
-            lastMaxIdRef.current = 0;
           }
+          return;
+        }
+
+        // Trigger popup for any brand-new ticket ID arriving while PortalGate is open
+        const brandNew = activeList
+          .filter((c) => !seenIdsRef.current.has(Number(c.id)))
+          .sort((a, b) => Number(b.id) - Number(a.id));
+
+        activeList.forEach((c) => seenIdsRef.current.add(Number(c.id)));
+
+        if (brandNew.length > 0) {
+          setGateNewCasePopup(brandNew[0]);
         }
       } catch {
         // Ignore transient network errors on login screen
