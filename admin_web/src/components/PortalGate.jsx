@@ -1,7 +1,6 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Bell,
   BellRing,
   Building2,
   ChevronLeft,
@@ -11,7 +10,7 @@ import {
   Radio,
   ShieldCheck,
   Sun,
-  X,
+  UserPlus,
 } from 'lucide-react';
 import {
   ALL_SUB_DIVISIONS,
@@ -92,55 +91,21 @@ export default function PortalGate({ onAuthenticated }) {
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [liveComplaints, setLiveComplaints] = useState([]);
-  const [gateNewCasePopup, setGateNewCasePopup] = useState(null);
 
-  const seenIdsRef = useRef(null);
-
-  // Poll live backend complaints every 3s so newly reported locations & floating alerts appear on the gate
+  // Poll Render every 3 seconds so new mobile registrations appear immediately in the banner
   useEffect(() => {
     let active = true;
     const syncLiveLocations = async () => {
       try {
         const res = await fetchComplaints();
-        // Ignore offline fallback (id: 1042) so it never blocks real Render ticket IDs
         if (!active || res.isOfflineFallback || !Array.isArray(res.data)) return;
 
         const activeList = res.data.filter(
           (c) => c.status !== 'CLOSED' && !c.is_verified_merged
         );
         setLiveComplaints(activeList);
-
-        if (seenIdsRef.current === null) {
-          seenIdsRef.current = new Set(activeList.map((c) => Number(c.id)));
-          // Also pop up immediately if a mobile case arrived within the last 3 minutes
-          if (activeList.length > 0) {
-            const newest = [...activeList].sort(
-              (a, b) => Number(b.id) - Number(a.id)
-            )[0];
-            const createdMs = Date.parse(
-              newest.created_at?.endsWith('Z')
-                ? newest.created_at
-                : `${newest.created_at}Z`
-            );
-            if (!Number.isNaN(createdMs) && Date.now() - createdMs < 3 * 60 * 1000) {
-              setGateNewCasePopup(newest);
-            }
-          }
-          return;
-        }
-
-        // Trigger popup for any brand-new ticket ID arriving while PortalGate is open
-        const brandNew = activeList
-          .filter((c) => !seenIdsRef.current.has(Number(c.id)))
-          .sort((a, b) => Number(b.id) - Number(a.id));
-
-        activeList.forEach((c) => seenIdsRef.current.add(Number(c.id)));
-
-        if (brandNew.length > 0) {
-          setGateNewCasePopup(brandNew[0]);
-        }
       } catch {
-        // Ignore transient network errors on login screen
+        // Ignore transient network errors while Render wakes up
       }
     };
     syncLiveLocations();
@@ -150,6 +115,14 @@ export default function PortalGate({ onAuthenticated }) {
       clearInterval(timer);
     };
   }, []);
+
+  // Show newest live mobile submissions in the dedicated banner (excluding initial seeded cases)
+  const newRegistrations = useMemo(() => {
+    return [...liveComplaints]
+      .filter((c) => Number(c.id) > 108)
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .slice(0, 6);
+  }, [liveComplaints]);
 
   // Build dynamic location entries for any newly reported areas outside the hardcoded Bengaluru list
   const dynamicLocations = useMemo(() => {
@@ -207,13 +180,12 @@ export default function PortalGate({ onAuthenticated }) {
     [selectedDivisionId]
   );
 
-  const handleJumpToPopupLocation = (complaint) => {
+  const handleSelectRegistrationLocation = (complaint) => {
     const rawArea = (complaint.area || '').trim().toLowerCase();
     setStep('AUTH');
     setRoleMode('AREA');
     setErrorMsg('');
 
-    // 1. Check static BESCOM sub-divisions
     const matchedStatic = ALL_SUB_DIVISIONS.find(
       (s) =>
         s.name.toLowerCase() === rawArea ||
@@ -227,11 +199,9 @@ export default function PortalGate({ onAuthenticated }) {
       setSelectedSubId(matchedStatic.id);
       setOfficerIdInput(matchedStatic.id);
       setPasswordInput(DEMO_PASSWORD);
-      setGateNewCasePopup(null);
       return;
     }
 
-    // 2. Check live auto-discovered locations
     const matchedDynamic = dynamicLocations.find(
       (d) => d.name.toLowerCase() === rawArea
     );
@@ -239,15 +209,12 @@ export default function PortalGate({ onAuthenticated }) {
       setSelectedSubId(matchedDynamic.id);
       setOfficerIdInput(matchedDynamic.id);
       setPasswordInput(DEMO_PASSWORD);
-      setGateNewCasePopup(null);
       return;
     }
 
-    // 3. Fallback to Full Bengaluru Chief view if area name is brand new
     setRoleMode('CHIEF');
     setOfficerIdInput(BENGALURU_CHIEF_ACCOUNT.id);
     setPasswordInput(DEMO_PASSWORD);
-    setGateNewCasePopup(null);
   };
 
   const handleRoleSwitch = (nextRole) => {
@@ -306,7 +273,6 @@ export default function PortalGate({ onAuthenticated }) {
       return;
     }
 
-    // Match either a static BESCOM sub-division OR a live auto-discovered location
     const matchedDynamic = dynamicLocations.find((d) => d.id === cleanId);
     if (matchedDynamic) {
       onAuthenticated({
@@ -342,73 +308,9 @@ export default function PortalGate({ onAuthenticated }) {
     });
   };
 
-  const renderFloatingBanner = () =>
-    gateNewCasePopup ? (
-      <div className="fixed top-5 right-5 z-50 w-full max-w-md px-4 sm:px-0">
-        <div className="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-4 shadow-2xl">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-extrabold">
-                <Bell className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
-                    New Case Registered • Ticket #{gateNewCasePopup.id}
-                  </p>
-                </div>
-                <p className="text-sm font-extrabold text-white mt-0.5">
-                  {gateNewCasePopup.area}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setGateNewCasePopup(null)}
-              className="p-1 text-slate-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="mt-2.5 bg-slate-800/90 rounded-xl p-2.5 text-xs space-y-1 border border-slate-700">
-            <p className="text-slate-200">
-              <span className="text-slate-400">Citizen:</span>{' '}
-              <strong className="text-amber-300">
-                {gateNewCasePopup.citizen_name || 'Citizen'}
-              </strong>{' '}
-              ({gateNewCasePopup.citizen_contact})
-            </p>
-            <p className="text-slate-300 line-clamp-2">
-              {gateNewCasePopup.description}
-            </p>
-          </div>
-
-          <div className="mt-3 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setGateNewCasePopup(null)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
-            >
-              Dismiss
-            </button>
-            <button
-              type="button"
-              onClick={() => handleJumpToPopupLocation(gateNewCasePopup)}
-              className="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer"
-            >
-              Select Location &amp; Auto-Fill
-            </button>
-          </div>
-        </div>
-      </div>
-    ) : null;
-
   if (step === 'WELCOME') {
     return (
       <div className="min-h-screen bg-white text-slate-900 flex flex-col justify-between relative overflow-hidden">
-        {renderFloatingBanner()}
         <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-red-600" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(251,191,36,0.14),transparent_62%)]" />
 
@@ -466,7 +368,6 @@ export default function PortalGate({ onAuthenticated }) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {renderFloatingBanner()}
       <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-red-600" />
 
       <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 my-auto">
@@ -479,7 +380,7 @@ export default function PortalGate({ onAuthenticated }) {
           Back to Official Welcome Screen
         </button>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-4 mb-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-4 mb-5 shadow-xs">
           <div className="flex items-center gap-3.5">
             <img
               src="/diya-logo.png"
@@ -499,6 +400,70 @@ export default function PortalGate({ onAuthenticated }) {
           <span className="text-xs bg-amber-50 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-lg font-mono">
             Demo Password: <strong>12345678</strong>
           </span>
+        </div>
+
+        {/* Dedicated Separate Banner: New Registrations */}
+        <div className="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-4 mb-6 shadow-md">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950">
+                <UserPlus className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                    New Registrations ({newRegistrations.length})
+                  </h3>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Updates every 3s as soon as a citizen registers &amp; submits a fault on mobile
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {newRegistrations.length === 0 ? (
+            <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-3.5 py-2.5 text-xs text-slate-300">
+              Listening for new registrations... Submit a report on the phone to see it appear here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {newRegistrations.map((reg) => (
+                <div
+                  key={reg.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-800/95 border border-slate-700 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono">
+                        #{reg.id}
+                      </span>
+                      <p className="text-xs font-extrabold text-white truncate">
+                        {reg.citizen_name || 'Citizen'}
+                      </p>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        ({reg.citizen_contact})
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-amber-300 truncate mt-0.5">
+                      {reg.area}
+                    </p>
+                    <p className="text-[11px] text-slate-300 truncate">
+                      {reg.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectRegistrationLocation(reg)}
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Select
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Two Jurisdiction Mode Cards */}
