@@ -72,7 +72,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
 
       final response = await http
           .get(Uri.parse(ApiConfig.userComplaintsUrl(contact)))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
 
       if (!mounted) return;
       if (response.statusCode == 200) {
@@ -95,7 +95,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
     try {
       final response = await http
           .post(Uri.parse(ApiConfig.recaseUrl(id)))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       if (!mounted) return;
       if (response.statusCode == 200 || response.statusCode == 201) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -216,7 +216,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   backgroundColor: Colors.white,
                   checkmarkColor: const Color(0xFFFBBF24),
                   side: BorderSide(
-                    color: isSelected
+                    color: selected
                         ? const Color(0xFF0F172A)
                         : const Color(0xFFE2E8F0),
                   ),

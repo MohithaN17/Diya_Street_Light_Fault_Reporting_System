@@ -587,7 +587,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       }
 
       final response =
-          await request.send().timeout(const Duration(seconds: 10));
+          await request.send().timeout(const Duration(seconds: 60));
       if (response.statusCode == 200 || response.statusCode == 201) {
         _onSubmitSuccess('Fault report sent live to BESCOM dashboard!');
       } else {
