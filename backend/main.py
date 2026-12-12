@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import shutil
 from datetime import datetime
@@ -57,6 +57,16 @@ class Notification(Base):
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Diya Street Light Fault Reporting API")
+
+@app.on_event("startup")
+def _auto_seed_on_empty_db():
+    db = SessionLocal()
+    try:
+        if db.query(Complaint).count() == 0:
+            from seed_bengaluru import seed
+            seed()
+    finally:
+        db.close()
 
 app.add_middleware(
     CORSMiddleware,
@@ -190,7 +200,7 @@ async def create_complaint(
                 db,
                 complaint_id=new_case.id,
                 area=area,
-                title=f"AI Duplicate Alert • {area}",
+                title=f"AI Duplicate Alert â€¢ {area}",
                 message=f"New report #{new_case.id} by {citizen_name} matches Ticket #{dup_id}. AI suggests verifying & merging.",
                 alert_type="AI_DUPLICATE",
             )
@@ -199,7 +209,7 @@ async def create_complaint(
                 db,
                 complaint_id=new_case.id,
                 area=area,
-                title=f"New Complaint #{new_case.id} • {area}",
+                title=f"New Complaint #{new_case.id} â€¢ {area}",
                 message=f"{citizen_name} reported: {description[:60]}",
                 alert_type="NEW_COMPLAINT",
             )
@@ -420,7 +430,7 @@ def recase_complaint(complaint_id: int):
             db,
             complaint_id=case.id,
             area=case.area,
-            title=f"Re-Case Escalation #{case.id} • {case.area}",
+            title=f"Re-Case Escalation #{case.id} â€¢ {case.area}",
             message=f"{case.citizen_name} re-opened Ticket #{case.id}: issue unresolved.",
             alert_type="RECASE",
         )

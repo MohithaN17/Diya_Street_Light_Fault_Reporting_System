@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -168,6 +168,42 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _loginWithDemoUser(String name, String contact) async {
+    setState(() => _isLoading = true);
+    ApiConfig.useMockMode = false;
+    final prefs = await SharedPreferences.getInstance();
+    final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
+    await prefs.setDouble('citizen_lat', _detectedLat);
+    await prefs.setDouble('citizen_lng', _detectedLng);
+    await prefs.setString('citizen_ward', cleanWard);
+    await prefs.setString('citizen_name', name);
+    await prefs.setString('citizen_contact', contact);
+    await prefs.setString('registered_$contact', name);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeShell()),
+    );
+  }
+
+  Future<void> _loginWithDemoUser(String name, String contact) async {
+    setState(() => _isLoading = true);
+    ApiConfig.useMockMode = false;
+    final prefs = await SharedPreferences.getInstance();
+    final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
+    await prefs.setDouble('citizen_lat', _detectedLat);
+    await prefs.setDouble('citizen_lng', _detectedLng);
+    await prefs.setString('citizen_ward', cleanWard);
+    await prefs.setString('citizen_name', name);
+    await prefs.setString('citizen_contact', contact);
+    await prefs.setString('registered_$contact', name);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeShell()),
+    );
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -253,7 +289,50 @@ class _LoginScreenState extends State<LoginScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'DEMO ACCOUNTS (PRE-SEEDED CASES)',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final u in const [
+                              ('Ramesh Kumar', '+919845011223'),
+                              ('Ananya Rao', '+919900122334'),
+                              ('Suresh Gowda', '+919741233445'),
+                              ('Divya Sharma', '+919611344556'),
+                            ])
+                              ActionChip(
+                                avatar: const Icon(Icons.person_rounded, size: 15, color: Color(0xFFD97706)),
+                                label: Text('\ (\)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                onPressed: _isLoading ? null : () => _loginWithDemoUser(u.$1, u.$2),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
 
                   Container(
                     padding: const EdgeInsets.all(20),
