@@ -216,10 +216,10 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   backgroundColor: Colors.white,
                   checkmarkColor: const Color(0xFFFBBF24),
                   side: BorderSide(
-                    color: selected
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFFE2E8F0),
-                  ),
+                 color: isSelected
+                     ? const Color(0xFF0F172A)
+                     : const Color(0xFFE2E8F0),
+               ),
                   labelStyle: TextStyle(
                     color: isSelected ? Colors.white : const Color(0xFF475569),
                     fontWeight: FontWeight.w700,
