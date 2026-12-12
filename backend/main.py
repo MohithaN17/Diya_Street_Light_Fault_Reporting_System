@@ -58,6 +58,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Diya Street Light Fault Reporting API")
 
+
 @app.on_event("startup")
 def _auto_seed_on_empty_db():
     db = SessionLocal()
@@ -75,6 +76,7 @@ def _auto_seed_on_empty_db():
             seed()
     finally:
         db.close()
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -108,6 +110,23 @@ def _log_notification(db, complaint_id: int, area: str, title: str, message: str
         is_read=False,
     )
     db.add(notif)
+
+
+def _sync_merged_children(db, primary_case: Complaint):
+    """Propagate status & assigned technician from the unified primary ticket to every merged citizen ticket."""
+    children = (
+        db.query(Complaint)
+        .filter(
+            Complaint.duplicate_of_id == primary_case.id,
+            Complaint.is_verified_merged == True,
+        )
+        .all()
+    )
+    for child in children:
+        child.status = primary_case.status
+        child.assigned_technician = primary_case.assigned_technician
+        child.technician_phone = primary_case.technician_phone
+    return children
 
 
 @app.get("/")
@@ -208,7 +227,7 @@ async def create_complaint(
                 db,
                 complaint_id=new_case.id,
                 area=area,
-                title=f"AI Duplicate Alert â€¢ {area}",
+                title=f"AI Duplicate Alert • {area}",
                 message=f"New report #{new_case.id} by {citizen_name} matches Ticket #{dup_id}. AI suggests verifying & merging.",
                 alert_type="AI_DUPLICATE",
             )
@@ -217,7 +236,7 @@ async def create_complaint(
                 db,
                 complaint_id=new_case.id,
                 area=area,
-                title=f"New Complaint #{new_case.id} â€¢ {area}",
+                title=f"New Complaint #{new_case.id} • {area}",
                 message=f"{citizen_name} reported: {description[:60]}",
                 alert_type="NEW_COMPLAINT",
             )
@@ -245,13 +264,21 @@ def get_all_complaints(area: Optional[str] = Query(None)):
 def get_user_complaints(citizen_contact: str):
     db = SessionLocal()
     try:
-        # Strictly filter by citizen_contact so newly registered users always start with 0 cases
-        return (
+        user_cases = (
             db.query(Complaint)
             .filter(Complaint.citizen_contact == citizen_contact)
             .order_by(Complaint.created_at.desc())
             .all()
         )
+        # Ensure any merged child ticket reflects the live status & technician of its primary ticket
+        for c in user_cases:
+            if c.is_verified_merged and c.duplicate_of_id:
+                parent = db.query(Complaint).filter(Complaint.id == c.duplicate_of_id).first()
+                if parent:
+                    c.status = parent.status
+                    c.assigned_technician = parent.assigned_technician
+                    c.technician_phone = parent.technician_phone
+        return user_cases
     finally:
         db.close()
 
@@ -296,6 +323,7 @@ def verify_and_merge_cluster(primary_id: int, req: VerifyMergeRequest):
         except Exception:
             reporters = [{"name": primary.citizen_name, "contact": primary.citizen_contact}]
 
+        selected_set = set(req.duplicate_ids)
         merged_now = 0
         for dup_id in req.duplicate_ids:
             if dup_id == primary_id:
@@ -310,8 +338,26 @@ def verify_and_merge_cluster(primary_id: int, req: VerifyMergeRequest):
                 })
                 dup_case.is_verified_merged = True
                 dup_case.duplicate_of_id = primary_id
-                dup_case.status = "MERGED"
+                dup_case.status = primary.status
+                dup_case.assigned_technician = primary.assigned_technician
+                dup_case.technician_phone = primary.technician_phone
                 merged_now += 1
+
+        # Any unselected sibling tickets remain independent open tickets
+        unselected_siblings = (
+            db.query(Complaint)
+            .filter(
+                Complaint.duplicate_of_id == primary_id,
+                Complaint.is_verified_merged == False,
+                Complaint.status != "CLOSED",
+            )
+            .all()
+        )
+        for sib in unselected_siblings:
+            if sib.id not in selected_set:
+                sib.is_duplicate = False
+                sib.duplicate_of_id = None
+                sib.ai_merge_suggestion = None
 
         primary.merged_count = (primary.merged_count or 1) + merged_now
         primary.merged_reporters = json.dumps(reporters)
@@ -367,6 +413,7 @@ def dispatch_technician(complaint_id: int, req: DispatchRequest):
         case.assigned_technician = req.technician_name
         case.technician_phone = req.technician_phone
         case.status = "ASSIGNED"
+        _sync_merged_children(db, case)
         db.commit()
         db.refresh(case)
         return {"complaint": case, "sms_status": sms_result}
@@ -382,8 +429,21 @@ def resolve_complaint(complaint_id: int):
         if not case:
             raise HTTPException(status_code=404, detail="Complaint not found")
         case.status = "RESOLVED"
+        children = _sync_merged_children(db, case)
         db.commit()
         db.refresh(case)
+
+        # Notify primary citizen + all merged citizens via SMS
+        contacts = {case.citizen_contact}
+        for child in children:
+            if child.citizen_contact:
+                contacts.add(child.citizen_contact)
+        for phone in contacts:
+            if phone and any(ch.isdigit() for ch in phone):
+                send_real_sms(
+                    phone,
+                    f"BESCOM DIYA: Streetlight issue at {case.area} (Ticket #{case.id}) is RESOLVED. Thank you!",
+                )
         return case
     finally:
         db.close()
@@ -397,14 +457,20 @@ def close_complaint(complaint_id: int):
         if not case:
             raise HTTPException(status_code=404, detail="Complaint not found")
         case.status = "CLOSED"
+        children = _sync_merged_children(db, case)
         db.commit()
         db.refresh(case)
 
-        if any(ch.isdigit() for ch in case.citizen_contact):
-            send_real_sms(
-                case.citizen_contact,
-                f"BESCOM DIYA: Ticket #{case.id} ({case.area}) is RESOLVED & CLOSED. Re-open anytime in Diya app.",
-            )
+        contacts = {case.citizen_contact}
+        for child in children:
+            if child.citizen_contact:
+                contacts.add(child.citizen_contact)
+        for phone in contacts:
+            if phone and any(ch.isdigit() for ch in phone):
+                send_real_sms(
+                    phone,
+                    f"BESCOM DIYA: Ticket #{case.id} ({case.area}) is RESOLVED & CLOSED. Re-open anytime in Diya app.",
+                )
         return case
     finally:
         db.close()
@@ -432,18 +498,25 @@ def recase_complaint(complaint_id: int):
         case = db.query(Complaint).filter(Complaint.id == complaint_id).first()
         if not case:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        case.status = "RE-OPENED"
-        case.priority = "HIGH"
+        target = case
+        if case.is_verified_merged and case.duplicate_of_id:
+            parent = db.query(Complaint).filter(Complaint.id == case.duplicate_of_id).first()
+            if parent:
+                target = parent
+
+        target.status = "RE-OPENED"
+        target.priority = "HIGH"
+        _sync_merged_children(db, target)
         _log_notification(
             db,
-            complaint_id=case.id,
-            area=case.area,
-            title=f"Re-Case Escalation #{case.id} â€¢ {case.area}",
-            message=f"{case.citizen_name} re-opened Ticket #{case.id}: issue unresolved.",
+            complaint_id=target.id,
+            area=target.area,
+            title=f"Re-Case Escalation #{target.id} • {target.area}",
+            message=f"{case.citizen_name} re-opened Ticket #{target.id}: issue unresolved.",
             alert_type="RECASE",
         )
         db.commit()
-        db.refresh(case)
-        return case
+        db.refresh(target)
+        return target
     finally:
         db.close()
