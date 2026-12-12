@@ -1,5 +1,5 @@
 ﻿class ApiConfig {
-  static String baseUrl = 'http://10.214.210.200:8000';
+  static String baseUrl = 'https://diya-street-light-fault-reporting-system.onrender.com';
   static bool useMockMode = false;
 
   static String get complaintsUrl => '$baseUrl/api/complaints';
