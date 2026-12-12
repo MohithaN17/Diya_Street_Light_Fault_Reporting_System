@@ -1,6 +1,7 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   BellRing,
   Building2,
   ChevronLeft,
@@ -10,6 +11,7 @@ import {
   Radio,
   ShieldCheck,
   Sun,
+  X,
 } from 'lucide-react';
 import {
   ALL_SUB_DIVISIONS,
@@ -90,17 +92,34 @@ export default function PortalGate({ onAuthenticated }) {
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [liveComplaints, setLiveComplaints] = useState([]);
+  const [gateNewCasePopup, setGateNewCasePopup] = useState(null);
 
-  // Poll live backend complaints every 3s so newly reported locations (e.g., Chengalpattu / Campus) appear automatically
+  const lastMaxIdRef = useRef(null);
+
+  // Poll live backend complaints every 3s so newly reported locations & floating alerts appear on the gate
   useEffect(() => {
     let active = true;
     const syncLiveLocations = async () => {
       try {
         const res = await fetchComplaints();
         if (active && Array.isArray(res.data)) {
-          setLiveComplaints(
-            res.data.filter((c) => c.status !== 'CLOSED' && !c.is_verified_merged)
+          const activeList = res.data.filter(
+            (c) => c.status !== 'CLOSED' && !c.is_verified_merged
           );
+          setLiveComplaints(activeList);
+
+          if (activeList.length > 0) {
+            const maxId = Math.max(...activeList.map((c) => Number(c.id) || 0));
+            if (lastMaxIdRef.current !== null && maxId > lastMaxIdRef.current) {
+              const newest = activeList.find((c) => Number(c.id) === maxId);
+              if (newest) {
+                setGateNewCasePopup(newest);
+              }
+            }
+            lastMaxIdRef.current = maxId;
+          } else if (lastMaxIdRef.current === null) {
+            lastMaxIdRef.current = 0;
+          }
         }
       } catch {
         // Ignore transient network errors on login screen
@@ -139,8 +158,8 @@ export default function PortalGate({ onAuthenticated }) {
           name: rawArea,
           divisionName: 'Live Field / Campus Zone',
           circle: 'Auto-Discovered GPS',
-          lat: c.latitude || 12.6939,
-          lng: c.longitude || 79.9757,
+          lat: c.latitude || 12.9716,
+          lng: c.longitude || 77.5946,
           count: 0,
           isDynamic: true,
         };
@@ -170,12 +189,48 @@ export default function PortalGate({ onAuthenticated }) {
     [selectedDivisionId]
   );
 
-  const activeSubDivision = useMemo(
-    () =>
-      activeDivision.subDivisions.find((s) => s.id === selectedSubId) ||
-      activeDivision.subDivisions[0],
-    [activeDivision, selectedSubId]
-  );
+  const handleJumpToPopupLocation = (complaint) => {
+    const rawArea = (complaint.area || '').trim().toLowerCase();
+    setStep('AUTH');
+    setRoleMode('AREA');
+    setErrorMsg('');
+
+    // 1. Check static BESCOM sub-divisions
+    const matchedStatic = ALL_SUB_DIVISIONS.find(
+      (s) =>
+        s.name.toLowerCase() === rawArea ||
+        rawArea.includes(s.name.split('&')[0].trim().toLowerCase())
+    );
+    if (matchedStatic) {
+      const parentDiv = BESCOM_DIVISIONS.find((d) =>
+        d.subDivisions.some((sub) => sub.id === matchedStatic.id)
+      );
+      if (parentDiv) setSelectedDivisionId(parentDiv.divisionId);
+      setSelectedSubId(matchedStatic.id);
+      setOfficerIdInput(matchedStatic.id);
+      setPasswordInput(DEMO_PASSWORD);
+      setGateNewCasePopup(null);
+      return;
+    }
+
+    // 2. Check live auto-discovered locations
+    const matchedDynamic = dynamicLocations.find(
+      (d) => d.name.toLowerCase() === rawArea
+    );
+    if (matchedDynamic) {
+      setSelectedSubId(matchedDynamic.id);
+      setOfficerIdInput(matchedDynamic.id);
+      setPasswordInput(DEMO_PASSWORD);
+      setGateNewCasePopup(null);
+      return;
+    }
+
+    // 3. Fallback to Full Bengaluru Chief view if area name is brand new
+    setRoleMode('CHIEF');
+    setOfficerIdInput(BENGALURU_CHIEF_ACCOUNT.id);
+    setPasswordInput(DEMO_PASSWORD);
+    setGateNewCasePopup(null);
+  };
 
   const handleRoleSwitch = (nextRole) => {
     setRoleMode(nextRole);
@@ -233,7 +288,7 @@ export default function PortalGate({ onAuthenticated }) {
       return;
     }
 
-    // Match either a static BESCOM sub-division OR a live auto-discovered location (e.g., Chengalpattu)
+    // Match either a static BESCOM sub-division OR a live auto-discovered location
     const matchedDynamic = dynamicLocations.find((d) => d.id === cleanId);
     if (matchedDynamic) {
       onAuthenticated({
@@ -269,9 +324,73 @@ export default function PortalGate({ onAuthenticated }) {
     });
   };
 
+  const renderFloatingBanner = () =>
+    gateNewCasePopup ? (
+      <div className="fixed top-5 right-5 z-50 w-full max-w-md px-4 sm:px-0">
+        <div className="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-4 shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                <Bell className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+                    New Case Registered • Ticket #{gateNewCasePopup.id}
+                  </p>
+                </div>
+                <p className="text-sm font-extrabold text-white mt-0.5">
+                  {gateNewCasePopup.area}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGateNewCasePopup(null)}
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="mt-2.5 bg-slate-800/90 rounded-xl p-2.5 text-xs space-y-1 border border-slate-700">
+            <p className="text-slate-200">
+              <span className="text-slate-400">Citizen:</span>{' '}
+              <strong className="text-amber-300">
+                {gateNewCasePopup.citizen_name || 'Citizen'}
+              </strong>{' '}
+              ({gateNewCasePopup.citizen_contact})
+            </p>
+            <p className="text-slate-300 line-clamp-2">
+              {gateNewCasePopup.description}
+            </p>
+          </div>
+
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setGateNewCasePopup(null)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              onClick={() => handleJumpToPopupLocation(gateNewCasePopup)}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer"
+            >
+              Select Location &amp; Auto-Fill
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null;
+
   if (step === 'WELCOME') {
     return (
       <div className="min-h-screen bg-white text-slate-900 flex flex-col justify-between relative overflow-hidden">
+        {renderFloatingBanner()}
         <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-red-600" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(251,191,36,0.14),transparent_62%)]" />
 
@@ -329,6 +448,7 @@ export default function PortalGate({ onAuthenticated }) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {renderFloatingBanner()}
       <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-red-600" />
 
       <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 my-auto">
@@ -479,7 +599,7 @@ export default function PortalGate({ onAuthenticated }) {
                 </div>
               </div>
 
-              {/* Dynamic Live Locations Discovered from Mobile Reports (e.g., Chengalpattu / College Campus) */}
+              {/* Dynamic Live Locations Discovered from Mobile Reports */}
               {dynamicLocations.length > 0 && (
                 <div className="pt-3 border-t border-amber-200">
                   <div className="flex items-center gap-2 mb-2.5">
@@ -550,7 +670,7 @@ export default function PortalGate({ onAuthenticated }) {
                   required
                   value={officerIdInput}
                   onChange={(e) => setOfficerIdInput(e.target.value)}
-                  placeholder="e.g. BLR-JYN-01 or LIVE-CHENGALPATTU"
+                  placeholder="e.g. BLR-JYN-01 or LIVE-RNSIT"
                   className="w-full rounded-xl bg-white border border-slate-300 pl-10 pr-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-amber-500 focus:outline-hidden"
                 />
               </div>
