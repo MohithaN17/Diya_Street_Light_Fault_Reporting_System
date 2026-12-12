@@ -124,6 +124,27 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _loginWithDemoUser(String name, String contact) async {
+    setState(() => _isLoading = true);
+    ApiConfig.useMockMode = false;
+
+    final prefs = await SharedPreferences.getInstance();
+    final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
+
+    await prefs.setDouble('citizen_lat', _detectedLat);
+    await prefs.setDouble('citizen_lng', _detectedLng);
+    await prefs.setString('citizen_ward', cleanWard);
+    await prefs.setString('citizen_name', name);
+    await prefs.setString('citizen_contact', contact);
+    await prefs.setString('registered_$contact', name);
+
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeShell()),
+    );
+  }
+
   Future<void> _handleAuthSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -137,7 +158,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
-    // Ensure live backend mode so newly registered citizens start strictly with 0 cases
     ApiConfig.useMockMode = false;
 
     final prefs = await SharedPreferences.getInstance();
@@ -168,42 +188,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _loginWithDemoUser(String name, String contact) async {
-    setState(() => _isLoading = true);
-    ApiConfig.useMockMode = false;
-    final prefs = await SharedPreferences.getInstance();
-    final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
-    await prefs.setDouble('citizen_lat', _detectedLat);
-    await prefs.setDouble('citizen_lng', _detectedLng);
-    await prefs.setString('citizen_ward', cleanWard);
-    await prefs.setString('citizen_name', name);
-    await prefs.setString('citizen_contact', contact);
-    await prefs.setString('registered_$contact', name);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const HomeShell()),
-    );
-  }
-
-  Future<void> _loginWithDemoUser(String name, String contact) async {
-    setState(() => _isLoading = true);
-    ApiConfig.useMockMode = false;
-    final prefs = await SharedPreferences.getInstance();
-    final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
-    await prefs.setDouble('citizen_lat', _detectedLat);
-    await prefs.setDouble('citizen_lng', _detectedLng);
-    await prefs.setString('citizen_ward', cleanWard);
-    await prefs.setString('citizen_name', name);
-    await prefs.setString('citizen_contact', contact);
-    await prefs.setString('registered_$contact', name);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const HomeShell()),
-    );
-  }
-
   @override
   void dispose() {
     _nameController.dispose();
@@ -225,7 +209,6 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Top Language Switcher Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -290,6 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
+
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -321,11 +305,23 @@ class _LoginScreenState extends State<LoginScreen> {
                               ('Divya Sharma', '+919611344556'),
                             ])
                               ActionChip(
-                                avatar: const Icon(Icons.person_rounded, size: 15, color: Color(0xFFD97706)),
-                                label: Text('\ (\)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                avatar: const Icon(
+                                  Icons.person_rounded,
+                                  size: 15,
+                                  color: Color(0xFFD97706),
+                                ),
+                                label: Text(
+                                  '${u.$1} (${u.$2.substring(3)})',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(color: Color(0xFFE2E8F0)),
-                                onPressed: _isLoading ? null : () => _loginWithDemoUser(u.$1, u.$2),
+                                onPressed: _isLoading
+                                    ? null
+                                    : () => _loginWithDemoUser(u.$1, u.$2),
                               ),
                           ],
                         ),
@@ -352,7 +348,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Segmented Sign Up / Login Switcher
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
@@ -477,7 +472,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // Auto-Detected GPS Ward Pill
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
@@ -645,4 +639,3 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-
