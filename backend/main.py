@@ -62,7 +62,15 @@ app = FastAPI(title="Diya Street Light Fault Reporting API")
 def _auto_seed_on_empty_db():
     db = SessionLocal()
     try:
-        if db.query(Complaint).count() == 0:
+        has_new_seed = (
+            db.query(Complaint)
+            .filter(Complaint.area == "Jayanagar 4th Block & Cool Joint Circle")
+            .first()
+        )
+        if not has_new_seed:
+            db.query(Notification).delete()
+            db.query(Complaint).delete()
+            db.commit()
             from seed_bengaluru import seed
             seed()
     finally:
