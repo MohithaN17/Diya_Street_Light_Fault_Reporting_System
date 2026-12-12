@@ -1,8 +1,10 @@
-﻿import 'dart:convert';
+﻿import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
+import '../l10n/app_strings.dart';
 
 class MyComplaintsScreen extends StatefulWidget {
   const MyComplaintsScreen({super.key});
@@ -12,108 +14,131 @@ class MyComplaintsScreen extends StatefulWidget {
 }
 
 class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
-  List<Complaint> _complaints = [];
+  List<dynamic> _complaints = [];
   bool _isLoading = true;
   String _selectedFilter = 'All';
+  Timer? _pollTimer;
 
-  final List<String> _filters = ['All', 'Pending', 'Assigned', 'Closed'];
+  final _filters = <String>['All', 'Pending', 'Assigned', 'Resolved'];
 
   @override
   void initState() {
     super.initState();
-    _loadComplaints();
+    _loadComplaints(initial: true);
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      _loadComplaints(initial: false);
+    });
   }
 
-  Future<void> _loadComplaints() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
 
-    if (ApiConfig.useMockMode) {
-      await Future.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
-      setState(() {
-        _complaints = List<Complaint>.from(MockComplaintStore.complaints);
-        _isLoading = false;
-      });
-      return;
-    }
+  Future<void> _loadComplaints({bool initial = false}) async {
+    if (initial && mounted) setState(() => _isLoading = true);
 
     try {
       final prefs = await SharedPreferences.getInstance();
       final contact = prefs.getString('citizen_contact') ?? '';
+      if (contact.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _complaints = [];
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
       final response = await http
           .get(Uri.parse(ApiConfig.userComplaintsUrl(contact)))
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 5));
 
       if (!mounted) return;
       if (response.statusCode == 200) {
-        final List<dynamic> decoded = jsonDecode(response.body);
+        final decoded = jsonDecode(response.body) as List<dynamic>;
         setState(() {
-          _complaints = decoded.map((e) => Complaint.fromJson(e)).toList();
+          _complaints =
+              decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
           _isLoading = false;
         });
       } else {
-        throw Exception('Status ${response.statusCode}');
+        setState(() => _isLoading = false);
       }
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _complaints = List<Complaint>.from(MockComplaintStore.complaints);
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
   Future<void> _recaseComplaint(String id) async {
-    if (ApiConfig.useMockMode) {
-      MockComplaintStore.recaseComplaint(id);
-      _loadComplaints();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ticket #$id re-opened and flagged for review!')),
-      );
-      return;
-    }
-
     try {
-      final response = await http.post(Uri.parse(ApiConfig.recaseUrl(id)));
+      final response = await http
+          .post(Uri.parse(ApiConfig.recaseUrl(id)))
+          .timeout(const Duration(seconds: 5));
       if (!mounted) return;
       if (response.statusCode == 200 || response.statusCode == 201) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Complaint #$id has been re-opened.')),
+          SnackBar(content: Text(AppStrings.t('recase_sent'))),
         );
         _loadComplaints();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to re-open complaint.')),
+          const SnackBar(content: Text('Could not re-open case. Check server.')),
         );
       }
     } catch (_) {
-      MockComplaintStore.recaseComplaint(id);
-      if (mounted) _loadComplaints();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Server unreachable. Check IP in Profile.')),
+      );
     }
   }
 
   Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return const Color(0xFFFACC15); // Solar Yellow
-      case 'assigned':
-        return const Color(0xFF38BDF8); // Electric Blue
-      case 'resolved':
-      case 'closed':
-        return const Color(0xFF10B981); // Emerald Green
+    switch (status.toUpperCase()) {
+      case 'PENDING':
+        return const Color(0xFFD97706);
+      case 'RE-OPENED':
+        return const Color(0xFFDC2626);
+      case 'ASSIGNED':
+        return const Color(0xFF0F172A);
+      case 'RESOLVED':
+      case 'CLOSED':
+        return const Color(0xFF059669);
       default:
-        return Colors.white70;
+        return const Color(0xFF475569);
+    }
+  }
+
+  String _localizedStatus(String status) {
+    switch (status.toUpperCase()) {
+      case 'PENDING':
+        return AppStrings.t('status_pending');
+      case 'ASSIGNED':
+        return AppStrings.t('status_assigned');
+      case 'RESOLVED':
+        return AppStrings.t('status_resolved');
+      case 'CLOSED':
+        return AppStrings.t('status_closed');
+      case 'RE-OPENED':
+        return AppStrings.t('status_reopened');
+      default:
+        return status.toUpperCase();
     }
   }
 
   int _stepForStatus(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
+    switch (status.toUpperCase()) {
+      case 'PENDING':
+      case 'RE-OPENED':
         return 1;
-      case 'assigned':
+      case 'ASSIGNED':
         return 2;
-      case 'resolved':
-      case 'closed':
+      case 'RESOLVED':
+      case 'CLOSED':
         return 3;
       default:
         return 1;
@@ -124,32 +149,63 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
   Widget build(BuildContext context) {
     final filtered = _selectedFilter == 'All'
         ? _complaints
-        : _complaints
-            .where((c) => c.status.toLowerCase() == _selectedFilter.toLowerCase())
-            .toList();
+        : _complaints.where((c) {
+            final st = (c['status'] ?? '').toString().toUpperCase();
+            if (_selectedFilter == 'Resolved') {
+              return st == 'RESOLVED' || st == 'CLOSED';
+            }
+            if (_selectedFilter == 'Pending') {
+              return st == 'PENDING' || st == 'RE-OPENED';
+            }
+            return st == _selectedFilter.toUpperCase();
+          }).toList();
 
     return Column(
       children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Row(
+            children: [
+              const Icon(Icons.sync_rounded,
+                  size: 14, color: Color(0xFF059669)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  AppStrings.t('live_sync_hint'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           child: Row(
             children: _filters.map((filter) {
               final isSelected = _selectedFilter == filter;
-              final chipColor = filter == 'All'
-                  ? const Color(0xFF38BDF8)
-                  : _statusColor(filter);
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: FilterChip(
                   label: Text(filter),
                   selected: isSelected,
-                  selectedColor: chipColor,
-                  backgroundColor: const Color(0xFF10151E),
-                  side: BorderSide(color: isSelected ? chipColor : Colors.white12),
+                  selectedColor: const Color(0xFF0F172A),
+                  backgroundColor: Colors.white,
+                  checkmarkColor: const Color(0xFFFBBF24),
+                  side: BorderSide(
+                    color: isSelected
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFE2E8F0),
+                  ),
                   labelStyle: TextStyle(
-                    color: isSelected ? Colors.black : Colors.white70,
-                    fontWeight: FontWeight.bold,
+                    color: isSelected ? Colors.white : const Color(0xFF475569),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
                   ),
                   onSelected: (_) => setState(() => _selectedFilter = filter),
                 ),
@@ -159,156 +215,264 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
         ),
         Expanded(
           child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(
+                  child: CircularProgressIndicator(color: Color(0xFFD97706)),
+                )
               : filtered.isEmpty
-                  ? const Center(
-                      child: Text('No tickets in this category.',
-                          style: TextStyle(color: Colors.white54)),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFFFBEB),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.lightbulb_outline_rounded,
+                                  size: 32,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                AppStrings.t('no_cases_title'),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                AppStrings.t('no_cases_body'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF64748B),
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     )
                   : RefreshIndicator(
-                      color: const Color(0xFF10B981),
-                      onRefresh: _loadComplaints,
+                      color: const Color(0xFFD97706),
+                      onRefresh: () => _loadComplaints(initial: true),
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
                           final item = filtered[index];
-                          final isClosed = item.status.toLowerCase() == 'closed';
-                          final currentStep = _stepForStatus(item.status);
-                          final color = _statusColor(item.status);
+                          final id = (item['id'] ?? '').toString();
+                          final area = (item['area'] ?? '').toString();
+                          final desc = (item['description'] ?? '').toString();
+                          final priority =
+                              (item['priority'] ?? 'MODERATE').toString();
+                          final status =
+                              (item['status'] ?? 'PENDING').toString();
+                          final tech =
+                              (item['assigned_technician'] ?? '').toString();
+                          final createdAt =
+                              (item['created_at'] ?? '').toString();
+
+                          final upperStatus = status.toUpperCase();
+                          final canRecase = upperStatus == 'RESOLVED' ||
+                              upperStatus == 'CLOSED';
+                          final currentStep = _stepForStatus(status);
+                          final color = _statusColor(status);
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 14),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  color.withValues(alpha: 0.08),
-                                  const Color(0xFF10151E),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              color: Colors.white,
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: color.withValues(alpha: 0.35)),
+                              border: Border.all(
+                                color: color.withValues(alpha: 0.45),
+                                width: 1.4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        '#${item.id} • ${item.area}',
+                                        '#$id • $area',
                                         style: const TextStyle(
-                                            fontWeight: FontWeight.bold, fontSize: 15),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                       ),
                                     ),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.16),
+                                        color: color.withValues(alpha: 0.10),
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(color: color),
                                       ),
                                       child: Text(
-                                        item.status,
+                                        _localizedStatus(status),
                                         style: TextStyle(
                                           color: color,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 10.5,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 8),
                                 Text(
-                                  '${item.poleId}  •  ${item.faultType}  •  ${item.zone}',
+                                  desc,
                                   style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF38BDF8),
-                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF334155),
+                                    fontSize: 13,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(item.description,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                                if (tech.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFFBEB),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: const Color(0xFFFDE68A)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.engineering_rounded,
+                                            size: 15,
+                                            color: Color(0xFFD97706)),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '${AppStrings.t('assigned_tech')}: $tech',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF92400E),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 14),
-
-                                // Tricolor Connected Stepper Timeline
                                 Row(
                                   children: [
-                                    _stepNode('Reported', currentStep >= 1, const Color(0xFFFACC15)),
-                                    _stepLine(currentStep >= 2, const Color(0xFF38BDF8)),
-                                    _stepNode('Assigned', currentStep >= 2, const Color(0xFF38BDF8)),
-                                    _stepLine(currentStep >= 3, const Color(0xFF10B981)),
-                                    _stepNode('Verified', currentStep >= 3, const Color(0xFF10B981)),
+                                    _stepNode('Reported', currentStep >= 1,
+                                        const Color(0xFFD97706)),
+                                    _stepLine(currentStep >= 2,
+                                        const Color(0xFF0F172A)),
+                                    _stepNode('Assigned', currentStep >= 2,
+                                        const Color(0xFF0F172A)),
+                                    _stepLine(currentStep >= 3,
+                                        const Color(0xFF059669)),
+                                    _stepNode('Resolved', currentStep >= 3,
+                                        const Color(0xFF059669)),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
-
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: item.priority.toLowerCase() == 'high'
-                                            ? const Color(0xFFFB7185).withValues(alpha: 0.18)
-                                            : const Color(0xFFFACC15).withValues(alpha: 0.15),
+                                        color: priority.toUpperCase() == 'HIGH'
+                                            ? const Color(0xFFFEF2F2)
+                                            : const Color(0xFFFFFBEB),
                                         borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: priority.toUpperCase() ==
+                                                  'HIGH'
+                                              ? const Color(0xFFFECACA)
+                                              : const Color(0xFFFDE68A),
+                                        ),
                                       ),
                                       child: Text(
-                                        '${item.priority.toUpperCase()} PRIORITY',
+                                        '${priority.toUpperCase()} PRIORITY',
                                         style: TextStyle(
                                           fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: item.priority.toLowerCase() == 'high'
-                                              ? const Color(0xFFFB7185)
-                                              : const Color(0xFFFACC15),
+                                          fontWeight: FontWeight.w800,
+                                          color: priority.toUpperCase() ==
+                                                  'HIGH'
+                                              ? const Color(0xFFDC2626)
+                                              : const Color(0xFFB45309),
                                         ),
                                       ),
                                     ),
                                     Text(
-                                      item.createdAt,
-                                      style: const TextStyle(fontSize: 11, color: Colors.white38),
+                                      createdAt.length > 16
+                                          ? createdAt.substring(0, 16)
+                                          : createdAt,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF94A3B8),
+                                      ),
                                     ),
                                   ],
                                 ),
-
-                                if (isClosed) ...[
-                                  const Divider(height: 22, color: Colors.white12),
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFACC15).withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                          color: const Color(0xFFFACC15).withValues(alpha: 0.3)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.refresh_rounded,
-                                            size: 18, color: Color(0xFFFACC15)),
-                                        const SizedBox(width: 8),
-                                        const Expanded(
-                                          child: Text(
-                                            'Light still out? Re-open this case',
-                                            style: TextStyle(fontSize: 12, color: Colors.white70),
-                                          ),
+                                if (canRecase) ...[
+                                  const Divider(
+                                      height: 22, color: Color(0xFFE2E8F0)),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _recaseComplaint(id),
+                                      icon: const Icon(Icons.refresh_rounded,
+                                          size: 17, color: Color(0xFFDC2626)),
+                                      label: Text(
+                                        AppStrings.t('recase_btn'),
+                                        style: const TextStyle(
+                                          color: Color(0xFFDC2626),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
                                         ),
-                                        TextButton(
-                                          onPressed: () => _recaseComplaint(item.id),
-                                          style: TextButton.styleFrom(
-                                              foregroundColor: const Color(0xFFFACC15)),
-                                          child: const Text('Recase',
-                                              style: TextStyle(fontWeight: FontWeight.bold)),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(
+                                            color: Color(0xFFFCA5A5)),
+                                        backgroundColor:
+                                            const Color(0xFFFEF2F2),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 11),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -327,24 +491,27 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
     return Column(
       children: [
         Container(
-          width: 18,
-          height: 18,
+          width: 20,
+          height: 20,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? activeColor : Colors.white12,
-            border: Border.all(color: active ? activeColor : Colors.white24, width: 2),
+            color: active ? activeColor : const Color(0xFFF1F5F9),
+            border: Border.all(
+              color: active ? activeColor : const Color(0xFFCBD5E1),
+              width: 2,
+            ),
           ),
           child: active
-              ? const Icon(Icons.check, size: 11, color: Colors.black)
+              ? const Icon(Icons.check, size: 12, color: Colors.white)
               : null,
         ),
         const SizedBox(height: 4),
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
-            color: active ? Colors.white : Colors.white38,
-            fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+            fontSize: 10.5,
+            color: active ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ],
@@ -355,8 +522,8 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
     return Expanded(
       child: Container(
         height: 2.5,
-        margin: const EdgeInsets.only(bottom: 14),
-        color: active ? activeColor : Colors.white12,
+        margin: const EdgeInsets.only(bottom: 16),
+        color: active ? activeColor : const Color(0xFFE2E8F0),
       ),
     );
   }

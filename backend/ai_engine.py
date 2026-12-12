@@ -1,4 +1,4 @@
-import math
+﻿import math
 from difflib import SequenceMatcher
 
 HIGH_PRIORITY_KEYWORDS = [
@@ -27,6 +27,6 @@ def detect_duplicate(lat: float, lon: float, description: str, open_complaints: 
     for comp in open_complaints:
         dist = haversine_meters(lat, lon, comp.latitude, comp.longitude)
         text_sim = SequenceMatcher(None, description.lower(), comp.description.lower()).ratio()
-        if dist <= 60 or (dist <= 150 and text_sim >= 0.55):
+        if dist <= 50 or (dist <= 150 and text_sim >= 0.55):
             return True, comp.id
     return False, None

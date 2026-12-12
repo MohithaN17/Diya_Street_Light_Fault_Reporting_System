@@ -1,6 +1,8 @@
+import json
+import random
 import sqlite3
 from datetime import datetime, timedelta
-import random
+from main import Base, engine
 
 DB_PATH = "diya_streetlights.db"
 
@@ -44,12 +46,13 @@ SUB_DIVISIONS = [
 ]
 
 TEMPLATES = [
-    ("HIGH", "PENDING", "High-mast LED completely dark outside government school & pedestrian crossing; exposed feeder box.", "Government High School Gate"),
-    ("MODERATE", "PENDING", "Single sodium-vapor street lamp flickering intermittently along residential cross road.", "Near Ward Bus Shelter"),
-    ("HIGH", "ASSIGNED", "Sparking overhead service cable and tilted pole near primary health clinic entrance.", "Primary Health Center"),
-    ("MODERATE", "RESOLVED", "Dim luminaire replaced with 90W LED fitting after evening voltage drop.", "Main Circle Signal"),
+    ("HIGH", "PENDING", "High-mast LED completely dark outside government school & pedestrian crossing; exposed feeder box."),
+    ("MODERATE", "PENDING", "Single sodium-vapor street lamp flickering intermittently along residential cross road."),
+    ("HIGH", "ASSIGNED", "Sparking overhead service cable and tilted pole near primary health clinic entrance."),
+    ("MODERATE", "RESOLVED", "Dim luminaire replaced with 90W LED fitting after evening voltage drop."),
 ]
 
+# ONLY 4 PREDEFINED DEMO USERS — every newly registered citizen starts with 0 cases
 CITIZENS = [
     ("Ramesh Kumar", "+919845011223"),
     ("Ananya Rao", "+919900122334"),
@@ -61,15 +64,11 @@ TECHS = ["Mohitha", "madhura", "kusuma r", "kavya m"]
 
 
 def seed():
+    # Ensure all tables & new AI-merge/notification columns exist
+    Base.metadata.create_all(bind=engine)
+
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
-
-    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='complaints'")
-    if not cur.fetchone():
-        print("Table 'complaints' not found. Start FastAPI once first, then run this script.")
-        conn.close()
-        return
-
     cur.execute("PRAGMA table_info(complaints)")
     cols = {row[1] for row in cur.fetchall()}
 
@@ -77,13 +76,12 @@ def seed():
     inserted = 0
 
     for idx, (area, base_lat, base_lng) in enumerate(SUB_DIVISIONS):
-        # 3 complaints per sub-division (2 active + 1 resolved/assigned)
         chosen = [
             TEMPLATES[0],
             TEMPLATES[1],
             TEMPLATES[2] if idx % 2 == 0 else TEMPLATES[3],
         ]
-        for j, (priority, status, desc, landmark) in enumerate(chosen):
+        for j, (priority, status, desc) in enumerate(chosen):
             lat = round(base_lat + random.uniform(-0.0025, 0.0025), 6)
             lng = round(base_lng + random.uniform(-0.0025, 0.0025), 6)
             citizen_name, citizen_contact = CITIZENS[(idx + j) % len(CITIZENS)]
@@ -95,7 +93,6 @@ def seed():
                 "latitude": lat,
                 "longitude": lng,
                 "description": desc,
-                "landmark": landmark,
                 "priority": priority,
                 "status": status,
                 "citizen_name": citizen_name,
@@ -103,8 +100,11 @@ def seed():
                 "assigned_technician": tech,
                 "is_duplicate": 0,
                 "duplicate_of_id": None,
+                "ai_merge_suggestion": None,
+                "merged_count": 1,
+                "merged_reporters": json.dumps([{"name": citizen_name, "contact": citizen_contact}]),
+                "is_verified_merged": 0,
                 "created_at": created_at,
-                "updated_at": created_at,
             }
 
             valid_keys = [k for k in row_data if k in cols]
@@ -118,7 +118,7 @@ def seed():
 
     conn.commit()
     conn.close()
-    print(f"Successfully seeded {inserted} Bengaluru BESCOM street light records across {len(SUB_DIVISIONS)} sub-divisions!")
+    print(f"Seeded {inserted} records for 4 predefined demo users. All new users start at 0 cases.")
 
 
 if __name__ == "__main__":

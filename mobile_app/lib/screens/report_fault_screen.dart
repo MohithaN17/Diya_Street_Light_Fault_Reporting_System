@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
+import '../l10n/app_strings.dart';
 
 class FaultOption {
   final String label;
@@ -24,36 +25,36 @@ class FaultOption {
   });
 }
 
-const List<FaultOption> kFaultOptions = [
+const kFaultOptions = <FaultOption>[
   FaultOption(
     label: 'Completely Off',
     subtitle: 'Total blackout / dead bulb',
     icon: Icons.lightbulb_outline_rounded,
-    color: Color(0xFFFB7185),
+    color: Color(0xFFDC2626),
   ),
   FaultOption(
     label: 'Flickering',
     subtitle: 'Blinking / unstable power',
     icon: Icons.flash_on_rounded,
-    color: Color(0xFFF59E0B),
+    color: Color(0xFFD97706),
   ),
   FaultOption(
     label: 'Partially Working',
     subtitle: 'Dim glow / half LEDs out',
     icon: Icons.brightness_medium_rounded,
-    color: Color(0xFF38BDF8),
+    color: Color(0xFFB45309),
   ),
   FaultOption(
     label: 'Damaged Pole',
     subtitle: 'Exposed wire / bent pole',
     icon: Icons.warning_amber_rounded,
-    color: Color(0xFFF97316),
+    color: Color(0xFFEA580C),
   ),
   FaultOption(
     label: 'Daytime On',
     subtitle: 'Burning during daylight',
     icon: Icons.wb_sunny_outlined,
-    color: Color(0xFF10B981),
+    color: Color(0xFF059669),
   ),
 ];
 
@@ -79,7 +80,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
   final _latController = TextEditingController(text: '12.902200');
   final _lngController = TextEditingController(text: '77.518600');
 
-  final List<String> _zones = [
+  final _zones = <String>[
     'Residential',
     'School / College',
     'Hospital',
@@ -123,12 +124,12 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       if (savedLat != null) _latController.text = savedLat.toStringAsFixed(6);
       if (savedLng != null) _lngController.text = savedLng.toStringAsFixed(6);
     });
-    // Refresh live GPS right when the Report tab opens so photo stamps are exact
     _fetchLiveLocation(silent: true);
   }
 
   String _normalizeFaultType(String raw) {
     if (raw == 'Light Off') return 'Completely Off';
+    if (raw == 'Exposed Wire') return 'Damaged Pole';
     final exists = kFaultOptions.any((o) => o.label == raw);
     return exists ? raw : 'Completely Off';
   }
@@ -182,7 +183,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (!silent) {
-          _showSnack('Location services are disabled. Enable GPS or use Manual Mode.');
+          _showSnack('Location services are disabled. Enable GPS or use Edit mode.');
         }
         return;
       }
@@ -194,7 +195,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         if (!silent) {
-          _showSnack('Location permission denied. Switch to Manual Coordinates.');
+          _showSnack('Location permission denied. Toggle Edit to enter coordinates.');
         }
         return;
       }
@@ -281,14 +282,14 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
         Rect.fromLTWH(topMargin, topMargin, statusPillW, statusPillH);
     canvas.drawRRect(
       RRect.fromRectAndRadius(statusPillRect, Radius.circular(12 * scale)),
-      Paint()..color = const Color(0xD90B1120),
+      Paint()..color = const Color(0xE6FFFFFF),
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(statusPillRect, Radius.circular(12 * scale)),
       Paint()
         ..color = faultOpt.color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8 * scale,
+        ..strokeWidth = 2.0 * scale,
     );
     canvas.drawCircle(
       Offset(topMargin + 18 * scale, topMargin + statusPillH / 2),
@@ -299,7 +300,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       text: TextSpan(
         text: 'CONDITION: ${faultType.toUpperCase()}',
         style: TextStyle(
-          color: faultOpt.color,
+          color: const Color(0xFF0F172A),
           fontSize: 13.5 * scale,
           fontWeight: FontWeight.w900,
           letterSpacing: 0.6,
@@ -324,13 +325,13 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     final RRect cardRRect =
         RRect.fromRectAndRadius(cardRect, Radius.circular(16 * scale));
 
-    canvas.drawRRect(cardRRect, Paint()..color = const Color(0xD90B1120));
+    canvas.drawRRect(cardRRect, Paint()..color = const Color(0xE60F172A));
     canvas.drawRRect(
       cardRRect,
       Paint()
-        ..color = const Color(0x55FFFFFF)
+        ..color = const Color(0x99F59E0B)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5 * scale,
+        ..strokeWidth = 1.6 * scale,
     );
 
     final double mapPad = 12 * scale;
@@ -347,7 +348,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     canvas.save();
     canvas.clipRRect(mapRRect);
 
-    canvas.drawRect(mapRect, Paint()..color = const Color(0xFF182534));
+    canvas.drawRect(mapRect, Paint()..color = const Color(0xFF1E293B));
     canvas.drawRect(
       Rect.fromLTWH(
         mapRect.left + mapSize * 0.56,
@@ -357,18 +358,9 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       ),
       Paint()..color = const Color(0xFF153B2E),
     );
-    canvas.drawRect(
-      Rect.fromLTWH(
-        mapRect.left + mapSize * 0.06,
-        mapRect.top + mapSize * 0.64,
-        mapSize * 0.34,
-        mapSize * 0.30,
-      ),
-      Paint()..color = const Color(0xFF123A54),
-    );
 
     final roadPaint = Paint()
-      ..color = const Color(0xFF334458)
+      ..color = const Color(0xFF475569)
       ..strokeWidth = 4.5 * scale
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -383,7 +375,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     );
 
     final mainAvenuePaint = Paint()
-      ..color = const Color(0x88F59E0B)
+      ..color = const Color(0xAAF59E0B)
       ..strokeWidth = 5.5 * scale
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -394,15 +386,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
 
     final Offset pinTip = mapRect.center.translate(0, 6 * scale);
     canvas.drawCircle(
-        pinTip, 24 * scale, Paint()..color = const Color(0x3338BDF8));
-    canvas.drawCircle(
-      pinTip,
-      24 * scale,
-      Paint()
-        ..color = const Color(0x8838BDF8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2 * scale,
-    );
+        pinTip, 24 * scale, Paint()..color = const Color(0x33F59E0B));
 
     final Offset pinHead = pinTip.translate(0, -18 * scale);
     final double pinRadius = 11 * scale;
@@ -419,14 +403,6 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
 
     canvas.restore();
 
-    canvas.drawRRect(
-      mapRRect,
-      Paint()
-        ..color = const Color(0x4438BDF8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2 * scale,
-    );
-
     final double badgeW = 205 * scale;
     final double badgeH = 24 * scale;
     final Rect badgeRect = Rect.fromLTWH(
@@ -437,7 +413,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(badgeRect, Radius.circular(8 * scale)),
-      Paint()..color = const Color(0x26F59E0B),
+      Paint()..color = const Color(0x33F59E0B),
     );
     final badgePainter = TextPainter(
       text: TextSpan(
@@ -481,7 +457,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
           TextSpan(
             text: '$subLine\n',
             style: TextStyle(
-              color: faultOpt.color,
+              color: const Color(0xFFFDE68A),
               fontSize: 13.5 * scale,
               fontWeight: FontWeight.w700,
               height: 1.35,
@@ -499,7 +475,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
           TextSpan(
             text: timeLine,
             style: TextStyle(
-              color: const Color(0xFF38BDF8),
+              color: const Color(0xFFCBD5E1),
               fontSize: 13 * scale,
               fontWeight: FontWeight.w500,
               height: 1.3,
@@ -586,19 +562,6 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     final name = prefs.getString('citizen_name') ?? 'Citizen';
     final contact = prefs.getString('citizen_contact') ?? 'unknown';
 
-    if (ApiConfig.useMockMode) {
-      await Future.delayed(const Duration(milliseconds: 500));
-      MockComplaintStore.addComplaint(
-        area: _areaController.text.trim(),
-        poleId: _poleIdController.text.trim(),
-        description: _descriptionController.text.trim(),
-        faultType: _selectedFaultType,
-        zone: _selectedZone,
-      );
-      _onSubmitSuccess('Geotagged "$_selectedFaultType" report logged!');
-      return;
-    }
-
     try {
       final request =
           http.MultipartRequest('POST', Uri.parse(ApiConfig.complaintsUrl));
@@ -626,19 +589,12 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
       final response =
           await request.send().timeout(const Duration(seconds: 10));
       if (response.statusCode == 200 || response.statusCode == 201) {
-        _onSubmitSuccess('Fault report dispatched to BESCOM command center!');
+        _onSubmitSuccess('Fault report sent live to BESCOM dashboard!');
       } else {
         _showSnack('Server error (${response.statusCode}). Try again.');
       }
     } catch (_) {
-      MockComplaintStore.addComplaint(
-        area: _areaController.text.trim(),
-        poleId: _poleIdController.text.trim(),
-        description: _descriptionController.text.trim(),
-        faultType: _selectedFaultType,
-        zone: _selectedZone,
-      );
-      _onSubmitSuccess('Backend unreachable — Saved locally in Demo Mode.');
+      _showSnack('Server unreachable. Check Server IP in Profile tab.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -685,8 +641,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Step 1: Streetlight Condition & Priority Zone
-            _sectionHeader('1. Fault Condition & Priority Zone'),
+            _sectionHeader('1. ${AppStrings.t('fault_category')} & ${AppStrings.t('zone_type')}'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -697,21 +652,19 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                   avatar: Icon(
                     opt.icon,
                     size: 16,
-                    color: selected ? const Color(0xFF0B1120) : opt.color,
+                    color: selected ? const Color(0xFFFBBF24) : opt.color,
                   ),
                   label: Text(opt.label),
                   selected: selected,
-                  selectedColor: const Color(0xFFF59E0B),
-                  backgroundColor: const Color(0xFF111827),
+                  selectedColor: const Color(0xFF0F172A),
+                  backgroundColor: Colors.white,
                   side: BorderSide(
                     color: selected
-                        ? const Color(0xFFF59E0B)
-                        : const Color(0xFF1E293B),
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFE2E8F0),
                   ),
                   labelStyle: TextStyle(
-                    color: selected
-                        ? const Color(0xFF0B1120)
-                        : const Color(0xFFCBD5E1),
+                    color: selected ? Colors.white : const Color(0xFF334155),
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
@@ -733,18 +686,18 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                     child: ChoiceChip(
                       label: Text(zone),
                       selected: selected,
-                      selectedColor: const Color(0xFF1E293B),
-                      backgroundColor: const Color(0xFF111827),
+                      selectedColor: const Color(0xFFFEF3C7),
+                      backgroundColor: Colors.white,
                       side: BorderSide(
                         color: selected
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF1E293B),
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFFE2E8F0),
                       ),
                       labelStyle: TextStyle(
                         color: selected
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w600,
+                            ? const Color(0xFF92400E)
+                            : const Color(0xFF475569),
+                        fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
                       onSelected: (_) => setState(() => _selectedZone = zone),
@@ -755,34 +708,31 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Step 2: Direct Photo Capture & GPS Watermark Preview
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _sectionHeader('2. Geotagged Photo Evidence'),
+                _sectionHeader('2. ${AppStrings.t('capture_photo')}'),
                 if (_geotaggedBytes != null)
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                      color: const Color(0xFFECFDF5),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                      ),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.verified_rounded,
-                            size: 13, color: Color(0xFF34D399)),
+                            size: 13, color: Color(0xFF059669)),
                         SizedBox(width: 4),
                         Text(
                           'GPS STAMPED',
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF34D399),
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF065F46),
                           ),
                         ),
                       ],
@@ -794,9 +744,9 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF111827),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFF1E293B)),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 children: [
@@ -805,12 +755,12 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Column(
                         children: [
-                          CircularProgressIndicator(color: Color(0xFFF59E0B)),
+                          CircularProgressIndicator(color: Color(0xFFD97706)),
                           SizedBox(height: 12),
                           Text(
                             'Embedding GPS coordinates & timestamp...',
                             style: TextStyle(
-                                fontSize: 12.5, color: Color(0xFF94A3B8)),
+                                fontSize: 12.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -840,16 +790,16 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                       padding: const EdgeInsets.symmetric(
                           vertical: 22, horizontal: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B1120),
+                        color: const Color(0xFFFFFBEB),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF1E293B)),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
                       ),
                       child: Column(
                         children: [
                           Container(
                             padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: activeOpt.color.withValues(alpha: 0.12),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -859,12 +809,12 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Capture Streetlight Photo',
-                            style: TextStyle(
+                          Text(
+                            AppStrings.t('capture_photo'),
+                            style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -873,7 +823,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF64748B),
+                              color: Color(0xFF78350F),
                               height: 1.35,
                             ),
                           ),
@@ -889,8 +839,8 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
-                          icon:
-                              const Icon(Icons.camera_alt_rounded, size: 18),
+                          icon: const Icon(Icons.camera_alt_rounded,
+                              size: 18, color: Color(0xFFFBBF24)),
                           label: const Text('Take Photo',
                               style: TextStyle(fontSize: 13.5)),
                           onPressed: _processingPhoto
@@ -905,8 +855,8 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            side: const BorderSide(color: Color(0xFF334155)),
-                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            foregroundColor: const Color(0xFF0F172A),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -928,8 +878,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Step 3: Location & Pole Details
-            _sectionHeader('3. Location & Pole Details'),
+            _sectionHeader('3. ${AppStrings.t('ward_location')} & ${AppStrings.t('pole_id_opt')}'),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -940,7 +889,7 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                     onChanged: (_) => _scheduleRestamp(),
                     decoration: const InputDecoration(
                       labelText: 'BESCOM Sub-Division / Area *',
-                      hintText: 'e.g., Jayanagar 4th Block',
+                      hintText: 'e.g., Vijayanagar 1st Stage',
                     ),
                     validator: (v) =>
                         (v == null || v.trim().isEmpty) ? 'Required' : null,
@@ -963,9 +912,9 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
             TextFormField(
               controller: _descriptionController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Landmark & Hazard Description *',
-                hintText: 'e.g., Near RNSIT main gate, dark stretch on 80ft road',
+              decoration: InputDecoration(
+                labelText: AppStrings.t('description_label'),
+                hintText: 'e.g., Near Metro gate, dark stretch on main road',
                 alignLabelWithHint: true,
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
@@ -974,13 +923,12 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Compact GPS Coordinates Card
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF111827),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF1E293B)),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -991,14 +939,14 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                       const Row(
                         children: [
                           Icon(Icons.my_location_rounded,
-                              color: Color(0xFF38BDF8), size: 18),
+                              color: Color(0xFFD97706), size: 18),
                           SizedBox(width: 8),
                           Text(
                             'GPS Coordinates',
                             style: TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               fontSize: 13.5,
-                              color: Colors.white,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
                         ],
@@ -1008,10 +956,10 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                           const Text(
                             'Edit',
                             style: TextStyle(
-                                fontSize: 12, color: Color(0xFF94A3B8)),
+                                fontSize: 12, color: Color(0xFF64748B)),
                           ),
                           Switch(
-                            activeThumbColor: const Color(0xFFF59E0B),
+                            activeThumbColor: const Color(0xFFD97706),
                             value: _useManualCoords,
                             onChanged: (v) =>
                                 setState(() => _useManualCoords = v),
@@ -1027,8 +975,9 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF334155)),
-                            foregroundColor: const Color(0xFF38BDF8),
+                            side: const BorderSide(color: Color(0xFFFDE68A)),
+                            backgroundColor: const Color(0xFFFFFBEB),
+                            foregroundColor: const Color(0xFF92400E),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -1038,11 +987,13 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                                   width: 15,
                                   height: 15,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2),
+                                      strokeWidth: 2,
+                                      color: Color(0xFFD97706)),
                                 )
                               : const Icon(Icons.gps_fixed_rounded, size: 17),
                           label: const Text('Lock Current GPS Location',
-                              style: TextStyle(fontSize: 13)),
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w700)),
                           onPressed:
                               _fetchingGps ? null : () => _fetchLiveLocation(),
                         ),
@@ -1088,12 +1039,14 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
                       width: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF0B1120),
+                        color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.send_rounded, size: 19),
-              label: Text(
-                  _isSubmitting ? 'Submitting...' : 'Submit Geotagged Report'),
+                  : const Icon(Icons.send_rounded,
+                      size: 19, color: Color(0xFFFBBF24)),
+              label: Text(_isSubmitting
+                  ? AppStrings.t('submitting')
+                  : AppStrings.t('submit_report')),
               onPressed: _isSubmitting ? null : _submitComplaint,
             ),
           ],
@@ -1106,9 +1059,9 @@ class _ReportFaultScreenState extends State<ReportFaultScreen> {
     return Text(
       title,
       style: const TextStyle(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         fontSize: 14.5,
-        color: Colors.white,
+        color: Color(0xFF0F172A),
       ),
     );
   }

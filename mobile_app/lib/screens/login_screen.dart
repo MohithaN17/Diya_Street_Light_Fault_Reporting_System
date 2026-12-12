@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/api_config.dart';
+import '../l10n/app_strings.dart';
 import '../main.dart';
 
 class _BengaluruZoneRef {
@@ -65,7 +67,6 @@ class _LoginScreenState extends State<LoginScreen> {
         nearest = zone;
       }
     }
-    // Check if coordinates are within ~35 km of Bengaluru
     if (math.sqrt(bestDist) > 0.35) {
       return 'Bengaluru Urban (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})';
     }
@@ -79,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!serviceEnabled) {
         if (!mounted) return;
         setState(() {
-          _detectedWard = 'Channasandra / RR Nagar (GPS Off)';
+          _detectedWard = 'Channasandra / RR Nagar';
           _detectingGps = false;
         });
         return;
@@ -93,7 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
           permission == LocationPermission.deniedForever) {
         if (!mounted) return;
         setState(() {
-          _detectedWard = 'Channasandra / RR Nagar (Default)';
+          _detectedWard = 'Channasandra / RR Nagar';
           _detectingGps = false;
         });
         return;
@@ -136,6 +137,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
+    // Ensure live backend mode so newly registered citizens start strictly with 0 cases
+    ApiConfig.useMockMode = false;
+
     final prefs = await SharedPreferences.getInstance();
     final contact = _contactController.text.trim();
     final cleanWard = _detectedWard.replaceAll(RegExp(r'\s*\(.*\)$'), '').trim();
@@ -158,15 +162,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isSignUp
-              ? 'Account created! Location auto-locked to $cleanWard.'
-              : 'Welcome back! Location synced to $cleanWard.',
-        ),
-      ),
-    );
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const HomeShell()),
@@ -184,54 +179,52 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1120),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                  // Top Language Switcher Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Text(
+                          AppStrings.t('portal_badge'),
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: Color(0xFF92400E),
+                          ),
                         ),
                       ),
-                      child: const Text(
-                        'BENGALURU BESCOM • CITIZEN PORTAL',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                          color: Color(0xFFFBBF24),
-                        ),
-                      ),
-                    ),
+                      const LanguageSwitcherPill(),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Center(
                     child: Container(
-                      width: 78,
-                      height: 78,
+                      width: 76,
+                      height: 76,
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: const Color(0xFFFFFBEB),
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        border: Border.all(
+                            color: const Color(0xFFF59E0B), width: 1.5),
                       ),
                       child: Image.asset(
                         'assets/icon/diya_icon.png',
@@ -239,45 +232,53 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'DIYA',
+                  const SizedBox(height: 10),
+                  Text(
+                    AppStrings.t('app_name'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 30,
+                    style: const TextStyle(
+                      fontSize: 28,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 4,
-                      color: Colors.white,
+                      letterSpacing: 2.5,
+                      color: Color(0xFF0F172A),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Report dark streets & track BESCOM repairs live',
+                  Text(
+                    AppStrings.t('tagline'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFF94A3B8),
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
                       fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF111827),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF1E293B)),
+                      border: Border.all(
+                          color: const Color(0xFFE2E8F0), width: 1.4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Segmented Sign Up / Login Tab Switcher
+                        // Segmented Sign Up / Login Switcher
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B1120),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFF1E293B)),
                           ),
                           child: Row(
                             children: [
@@ -289,19 +290,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                         vertical: 10),
                                     decoration: BoxDecoration(
                                       color: _isSignUp
-                                          ? const Color(0xFFF59E0B)
+                                          ? const Color(0xFF0F172A)
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(9),
                                     ),
                                     child: Text(
-                                      'New User • Sign Up',
+                                      AppStrings.t('tab_signup'),
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: _isSignUp
-                                            ? const Color(0xFF0B1120)
-                                            : const Color(0xFF94A3B8),
+                                            ? Colors.white
+                                            : const Color(0xFF475569),
                                       ),
                                     ),
                                   ),
@@ -316,19 +317,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                         vertical: 10),
                                     decoration: BoxDecoration(
                                       color: !_isSignUp
-                                          ? const Color(0xFFF59E0B)
+                                          ? const Color(0xFF0F172A)
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(9),
                                     ),
                                     child: Text(
-                                      'Existing • Login',
+                                      AppStrings.t('tab_login'),
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: !_isSignUp
-                                            ? const Color(0xFF0B1120)
-                                            : const Color(0xFF94A3B8),
+                                            ? Colors.white
+                                            : const Color(0xFF475569),
                                       ),
                                     ),
                                   ),
@@ -337,68 +338,77 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
 
                         Text(
                           _isSignUp
-                              ? 'Create Citizen Account'
-                              : 'Citizen Login',
+                              ? AppStrings.t('create_account')
+                              : AppStrings.t('citizen_login'),
                           style: const TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _isSignUp
-                              ? 'Your BESCOM ward is detected automatically via GPS'
-                              : 'Sign in with your registered phone or email',
+                              ? AppStrings.t('signup_hint')
+                              : AppStrings.t('login_hint'),
                           style: const TextStyle(
                               fontSize: 12, color: Color(0xFF64748B)),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
 
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name *',
-                              prefixIcon: Icon(Icons.person_outline_rounded,
-                                  size: 20),
+                            style: const TextStyle(color: Color(0xFF0F172A)),
+                            decoration: InputDecoration(
+                              labelText: AppStrings.t('full_name'),
+                              prefixIcon: const Icon(
+                                Icons.person_outline_rounded,
+                                size: 20,
+                                color: Color(0xFFD97706),
+                              ),
                             ),
                             validator: (v) => (_isSignUp &&
                                     (v == null || v.trim().isEmpty))
-                                ? 'Enter your full name'
+                                ? AppStrings.t('enter_name')
                                 : null,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                         ],
 
                         TextFormField(
                           controller: _contactController,
-                          decoration: const InputDecoration(
-                            labelText: 'Mobile Number or Email *',
-                            prefixIcon: Icon(Icons.phone_outlined, size: 20),
+                          keyboardType: TextInputType.phone,
+                          style: const TextStyle(color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            labelText: AppStrings.t('mobile_label'),
+                            prefixIcon: const Icon(
+                              Icons.phone_outlined,
+                              size: 20,
+                              color: Color(0xFFD97706),
+                            ),
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Enter your mobile number or email'
+                              ? AppStrings.t('enter_mobile')
                               : null,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
-                        // Auto-Detected GPS Ward Pill (Replaces manual ward typing)
+                        // Auto-Detected GPS Ward Pill
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B1120),
+                            color: const Color(0xFFFFFBEB),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _gpsLocked
                                   ? const Color(0xFF10B981)
-                                      .withValues(alpha: 0.45)
-                                  : const Color(0xFF1E293B),
+                                  : const Color(0xFFFDE68A),
                             ),
                           ),
                           child: Row(
@@ -409,17 +419,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                       height: 18,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Color(0xFF38BDF8),
+                                        color: Color(0xFFD97706),
                                       ),
                                     )
                                   : Icon(
                                       _gpsLocked
                                           ? Icons.gps_fixed_rounded
-                                          : Icons.location_on_outlined,
-                                      size: 18,
+                                          : Icons.location_on_rounded,
+                                      size: 19,
                                       color: _gpsLocked
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFFF59E0B),
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFFD97706),
                                     ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -428,12 +438,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   children: [
                                     Text(
                                       _gpsLocked
-                                          ? 'Auto-Detected GPS Zone'
-                                          : 'Ward / Location',
+                                          ? AppStrings.t('auto_gps_zone')
+                                          : AppStrings.t('ward_location'),
                                       style: const TextStyle(
                                         fontSize: 10.5,
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF92400E),
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -441,8 +451,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                       _detectedWard,
                                       style: const TextStyle(
                                         fontSize: 12.5,
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF0F172A),
+                                        fontWeight: FontWeight.w700,
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -450,7 +460,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       '${_detectedLat.toStringAsFixed(6)}, ${_detectedLng.toStringAsFixed(6)}',
                                       style: const TextStyle(
                                         fontSize: 10.5,
-                                        color: Color(0xFF38BDF8),
+                                        color: Color(0xFF64748B),
                                         fontFamily: 'monospace',
                                       ),
                                     ),
@@ -460,7 +470,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               IconButton(
                                 tooltip: 'Refresh GPS',
                                 icon: const Icon(Icons.refresh_rounded,
-                                    size: 19, color: Color(0xFF94A3B8)),
+                                    size: 19, color: Color(0xFF475569)),
                                 onPressed:
                                     _detectingGps ? null : _autoDetectGpsWard,
                               ),
@@ -468,20 +478,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
 
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          activeThumbColor: const Color(0xFFF59E0B),
-                          title: const Text(
-                            'Instant Demo Mode (Skip OTP)',
-                            style: TextStyle(
+                          activeThumbColor: const Color(0xFFD97706),
+                          title: Text(
+                            AppStrings.t('demo_mode'),
+                            style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
-                          subtitle: const Text(
-                            'Bypass SMS OTP verification during demo',
-                            style: TextStyle(
+                          subtitle: Text(
+                            AppStrings.t('demo_mode_sub'),
+                            style: const TextStyle(
                                 fontSize: 11, color: Color(0xFF64748B)),
                           ),
                           value: _skipOtp,
@@ -492,14 +503,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextFormField(
                             controller: _otpController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '4-Digit OTP Code',
-                              prefixIcon:
-                                  Icon(Icons.lock_outline_rounded, size: 20),
+                            decoration: InputDecoration(
+                              labelText: AppStrings.t('otp_label'),
+                              prefixIcon: const Icon(Icons.lock_outline_rounded,
+                                  size: 20),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
 
                         FilledButton.icon(
                           onPressed: _isLoading ? null : _handleAuthSubmit,
@@ -509,7 +520,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   width: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Color(0xFF0B1120),
+                                    color: Colors.white,
                                   ),
                                 )
                               : Icon(
@@ -517,13 +528,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? Icons.person_add_alt_1_rounded
                                       : Icons.login_rounded,
                                   size: 19,
+                                  color: const Color(0xFFFBBF24),
                                 ),
                           label: Text(
                             _isLoading
-                                ? 'Please wait...'
+                                ? AppStrings.t('submitting')
                                 : (_isSignUp
-                                    ? 'Sign Up & Enter DIYA'
-                                    : 'Login to DIYA'),
+                                    ? AppStrings.t('signup_btn')
+                                    : AppStrings.t('login_btn')),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -532,13 +544,13 @@ class _LoginScreenState extends State<LoginScreen> {
                               setState(() => _isSignUp = !_isSignUp),
                           child: Text(
                             _isSignUp
-                                ? 'Already registered? Switch to Login'
-                                : 'New citizen? Create an account (Sign Up)',
+                                ? AppStrings.t('switch_to_login')
+                                : AppStrings.t('switch_to_signup'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFF59E0B),
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFD97706),
                             ),
                           ),
                         ),

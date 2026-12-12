@@ -1,8 +1,9 @@
+import json
 import os
 import shutil
 from datetime import datetime
-from typing import Optional
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from typing import List, Optional
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -17,6 +18,7 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+
 class Complaint(Base):
     __tablename__ = "complaints"
     id = Column(Integer, primary_key=True, index=True)
@@ -30,10 +32,27 @@ class Complaint(Base):
     priority = Column(String, default="MODERATE")
     is_duplicate = Column(Boolean, default=False)
     duplicate_of_id = Column(Integer, nullable=True)
+    ai_merge_suggestion = Column(String, nullable=True)
+    merged_count = Column(Integer, default=1)
+    merged_reporters = Column(String, default="[]")
+    is_verified_merged = Column(Boolean, default=False)
     status = Column(String, default="PENDING")
     assigned_technician = Column(String, nullable=True)
     technician_phone = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True, index=True)
+    complaint_id = Column(Integer, nullable=False)
+    area = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    message = Column(String, nullable=False)
+    alert_type = Column(String, default="NEW_COMPLAINT")  # NEW_COMPLAINT | AI_DUPLICATE | RECASE
+    is_read = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -50,14 +69,33 @@ app.add_middleware(
 os.makedirs("uploads", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
+
 class DispatchRequest(BaseModel):
     technician_name: str
     technician_phone: str
     message: Optional[str] = None
 
+
+class VerifyMergeRequest(BaseModel):
+    duplicate_ids: List[int]
+
+
+def _log_notification(db, complaint_id: int, area: str, title: str, message: str, alert_type: str = "NEW_COMPLAINT"):
+    notif = Notification(
+        complaint_id=complaint_id,
+        area=area,
+        title=title,
+        message=message,
+        alert_type=alert_type,
+        is_read=False,
+    )
+    db.add(notif)
+
+
 @app.get("/")
 def health_check():
     return {"status": "online", "service": "Diya Street Light Fault Reporting API"}
+
 
 @app.post("/api/complaints")
 async def create_complaint(
@@ -79,11 +117,38 @@ async def create_complaint(
                 shutil.copyfileobj(photo.file, buffer)
             photo_url = f"/uploads/{filename}"
 
-        open_cases = db.query(Complaint).filter(Complaint.status != "CLOSED").all()
+        open_cases = (
+            db.query(Complaint)
+            .filter(Complaint.status != "CLOSED", Complaint.is_verified_merged == False)
+            .all()
+        )
         area_count = sum(1 for c in open_cases if c.area.lower() == area.lower())
 
         priority = classify_priority(area, description, area_count)
         is_dup, dup_id = detect_duplicate(latitude, longitude, description, open_cases)
+
+        ai_suggestion = None
+        if is_dup and dup_id:
+            related_count = (
+                db.query(Complaint)
+                .filter(
+                    (Complaint.id == dup_id) | (Complaint.duplicate_of_id == dup_id),
+                    Complaint.status != "CLOSED",
+                )
+                .count()
+            ) + 1
+            ai_suggestion = (
+                f"AI Match: Probably these {related_count} reports belong to the same streetlight "
+                f"near Ticket #{dup_id}. Officer verification required to merge."
+            )
+
+        initial_reporters = json.dumps([
+            {
+                "name": citizen_name,
+                "contact": citizen_contact,
+                "time": datetime.utcnow().strftime("%H:%M"),
+            }
+        ])
 
         new_case = Complaint(
             citizen_name=citizen_name,
@@ -93,30 +158,76 @@ async def create_complaint(
             longitude=longitude,
             description=description,
             photo_url=photo_url,
-            priority=priority,
+            priority="HIGH" if is_dup else priority,
             is_duplicate=is_dup,
             duplicate_of_id=dup_id,
+            ai_merge_suggestion=ai_suggestion,
+            merged_count=1,
+            merged_reporters=initial_reporters,
+            is_verified_merged=False,
             status="PENDING",
         )
         db.add(new_case)
+        db.commit()
+        db.refresh(new_case)
+
+        if is_dup and dup_id:
+            primary_case = db.query(Complaint).filter(Complaint.id == dup_id).first()
+            if primary_case:
+                cluster_total = (
+                    db.query(Complaint)
+                    .filter(
+                        (Complaint.id == dup_id) | (Complaint.duplicate_of_id == dup_id),
+                        Complaint.status != "CLOSED",
+                    )
+                    .count()
+                )
+                primary_case.ai_merge_suggestion = (
+                    f"AI Match: Probably these {cluster_total} reports at {area} belong to the same "
+                    f"streetlight. Verify & merge into Ticket #{dup_id}."
+                )
+            _log_notification(
+                db,
+                complaint_id=new_case.id,
+                area=area,
+                title=f"AI Duplicate Alert • {area}",
+                message=f"New report #{new_case.id} by {citizen_name} matches Ticket #{dup_id}. AI suggests verifying & merging.",
+                alert_type="AI_DUPLICATE",
+            )
+        else:
+            _log_notification(
+                db,
+                complaint_id=new_case.id,
+                area=area,
+                title=f"New Complaint #{new_case.id} • {area}",
+                message=f"{citizen_name} reported: {description[:60]}",
+                alert_type="NEW_COMPLAINT",
+            )
+
         db.commit()
         db.refresh(new_case)
         return new_case
     finally:
         db.close()
 
+
 @app.get("/api/complaints")
-def get_all_complaints():
+def get_all_complaints(area: Optional[str] = Query(None)):
     db = SessionLocal()
     try:
-        return db.query(Complaint).order_by(Complaint.created_at.desc()).all()
+        query = db.query(Complaint).filter(Complaint.is_verified_merged == False)
+        if area and area.lower() not in ("all", "all bengaluru", "all bengaluru (bescom zones)"):
+            query = query.filter(Complaint.area.ilike(f"%{area}%"))
+        return query.order_by(Complaint.created_at.desc()).all()
     finally:
         db.close()
+
 
 @app.get("/api/complaints/user/{citizen_contact}")
 def get_user_complaints(citizen_contact: str):
     db = SessionLocal()
     try:
+        # Strictly filter by citizen_contact so newly registered users always start with 0 cases
         return (
             db.query(Complaint)
             .filter(Complaint.citizen_contact == citizen_contact)
@@ -126,11 +237,81 @@ def get_user_complaints(citizen_contact: str):
     finally:
         db.close()
 
+
+@app.get("/api/notifications")
+def get_notifications(area: Optional[str] = Query(None)):
+    db = SessionLocal()
+    try:
+        query = db.query(Notification)
+        if area and area.lower() not in ("all", "all bengaluru", "all bengaluru (bescom zones)"):
+            query = query.filter(Notification.area.ilike(f"%{area}%"))
+        return query.order_by(Notification.created_at.desc()).limit(30).all()
+    finally:
+        db.close()
+
+
+@app.post("/api/notifications/mark-read")
+def mark_notifications_read(area: Optional[str] = Query(None)):
+    db = SessionLocal()
+    try:
+        query = db.query(Notification).filter(Notification.is_read == False)
+        if area and area.lower() not in ("all", "all bengaluru", "all bengaluru (bescom zones)"):
+            query = query.filter(Notification.area.ilike(f"%{area}%"))
+        for n in query.all():
+            n.is_read = True
+        db.commit()
+        return {"status": "ok"}
+    finally:
+        db.close()
+
+
+@app.post("/api/complaints/{primary_id}/verify-merge")
+def verify_and_merge_cluster(primary_id: int, req: VerifyMergeRequest):
+    db = SessionLocal()
+    try:
+        primary = db.query(Complaint).filter(Complaint.id == primary_id).first()
+        if not primary:
+            raise HTTPException(status_code=404, detail="Primary ticket not found")
+
+        try:
+            reporters = json.loads(primary.merged_reporters or "[]")
+        except Exception:
+            reporters = [{"name": primary.citizen_name, "contact": primary.citizen_contact}]
+
+        merged_now = 0
+        for dup_id in req.duplicate_ids:
+            if dup_id == primary_id:
+                continue
+            dup_case = db.query(Complaint).filter(Complaint.id == dup_id).first()
+            if dup_case and not dup_case.is_verified_merged:
+                reporters.append({
+                    "name": dup_case.citizen_name,
+                    "contact": dup_case.citizen_contact,
+                    "ticket_id": dup_case.id,
+                    "time": dup_case.created_at.strftime("%H:%M") if dup_case.created_at else "",
+                })
+                dup_case.is_verified_merged = True
+                dup_case.duplicate_of_id = primary_id
+                dup_case.status = "MERGED"
+                merged_now += 1
+
+        primary.merged_count = (primary.merged_count or 1) + merged_now
+        primary.merged_reporters = json.dumps(reporters)
+        primary.priority = "HIGH"
+        primary.ai_merge_suggestion = None
+        primary.is_duplicate = False
+        db.commit()
+        db.refresh(primary)
+        return primary
+    finally:
+        db.close()
+
+
 @app.get("/api/analytics/areas")
 def get_area_analytics():
     db = SessionLocal()
     try:
-        cases = db.query(Complaint).all()
+        cases = db.query(Complaint).filter(Complaint.is_verified_merged == False).all()
         summary = {}
         for c in cases:
             if c.area not in summary:
@@ -148,6 +329,7 @@ def get_area_analytics():
         return list(summary.values())
     finally:
         db.close()
+
 
 @app.post("/api/complaints/{complaint_id}/dispatch")
 def dispatch_technician(complaint_id: int, req: DispatchRequest):
@@ -173,6 +355,7 @@ def dispatch_technician(complaint_id: int, req: DispatchRequest):
     finally:
         db.close()
 
+
 @app.post("/api/complaints/{complaint_id}/resolve")
 def resolve_complaint(complaint_id: int):
     db = SessionLocal()
@@ -186,6 +369,7 @@ def resolve_complaint(complaint_id: int):
         return case
     finally:
         db.close()
+
 
 @app.post("/api/complaints/{complaint_id}/close")
 def close_complaint(complaint_id: int):
@@ -207,6 +391,7 @@ def close_complaint(complaint_id: int):
     finally:
         db.close()
 
+
 @app.post("/api/complaints/{complaint_id}/close-duplicate")
 def close_duplicate(complaint_id: int):
     db = SessionLocal()
@@ -221,6 +406,7 @@ def close_duplicate(complaint_id: int):
     finally:
         db.close()
 
+
 @app.post("/api/complaints/{complaint_id}/recase")
 def recase_complaint(complaint_id: int):
     db = SessionLocal()
@@ -228,8 +414,16 @@ def recase_complaint(complaint_id: int):
         case = db.query(Complaint).filter(Complaint.id == complaint_id).first()
         if not case:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        case.status = "PENDING"
+        case.status = "RE-OPENED"
         case.priority = "HIGH"
+        _log_notification(
+            db,
+            complaint_id=case.id,
+            area=case.area,
+            title=f"Re-Case Escalation #{case.id} • {case.area}",
+            message=f"{case.citizen_name} re-opened Ticket #{case.id}: issue unresolved.",
+            alert_type="RECASE",
+        )
         db.commit()
         db.refresh(case)
         return case

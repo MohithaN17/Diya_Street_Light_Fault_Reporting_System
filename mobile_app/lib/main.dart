@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'l10n/app_strings.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_dashboard_screen.dart';
 import 'screens/report_fault_screen.dart';
@@ -15,98 +16,110 @@ class DiyaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bgSlate = Color(0xFF0B1120);
-    const cardSlate = Color(0xFF111827);
-    const surfaceElevated = Color(0xFF1E293B);
-    const bescomAmber = Color(0xFFF59E0B);
+    const pureWhite = Color(0xFFFFFFFF);
+    const softCanvas = Color(0xFFF8FAFC);
+    const borderHairline = Color(0xFFE2E8F0);
+    const deepCharcoal = Color(0xFF0F172A);
+    const streetlightAmber = Color(0xFFD97706);
 
-    return MaterialApp(
-      title: 'DIYA — Bengaluru Street Light Portal',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: bgSlate,
-        colorScheme: const ColorScheme.dark(
-          primary: bescomAmber,
-          onPrimary: Color(0xFF0B1120),
-          secondary: Color(0xFF10B981),
-          tertiary: Color(0xFF38BDF8),
-          surface: cardSlate,
-          surfaceContainerHighest: surfaceElevated,
-          outline: Color(0xFF1E293B),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: bgSlate,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: false,
-        ),
-        cardTheme: CardThemeData(
-          color: cardSlate,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFF1E293B), width: 1),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFF0F172A),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF1E293B)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF1E293B)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: bescomAmber, width: 1.5),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: bescomAmber,
-            foregroundColor: const Color(0xFF0B1120),
-            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+    return ValueListenableBuilder<String>(
+      valueListenable: AppStrings.lang,
+      builder: (context, langCode, __) {
+        return MaterialApp(key: ValueKey(langCode),
+          title: 'DIYA — Bengaluru Street Light Portal',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: pureWhite,
+            colorScheme: const ColorScheme.light(
+              primary: streetlightAmber,
+              onPrimary: pureWhite,
+              secondary: deepCharcoal,
+              onSecondary: pureWhite,
+              tertiary: Color(0xFF059669),
+              surface: pureWhite,
+              onSurface: deepCharcoal,
+              surfaceContainerHighest: softCanvas,
+              outline: borderHairline,
             ),
-            textStyle:
-                const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: bescomAmber,
-            foregroundColor: const Color(0xFF0B1120),
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: pureWhite,
+              foregroundColor: deepCharcoal,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              centerTitle: false,
             ),
-            textStyle:
-                const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-        ),
-      ),
-      builder: (context, child) {
-        // Keeps an authentic phone frame on wide browser windows while filling 100% on Android
-        return Container(
-          color: const Color(0xFF060913),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: ClipRect(child: child),
+            cardTheme: CardThemeData(
+              color: pureWhite,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: const BorderSide(color: borderHairline, width: 1.2),
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: softCanvas,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              labelStyle: const TextStyle(color: Color(0xFF475569)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: borderHairline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: borderHairline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide:
+                    const BorderSide(color: streetlightAmber, width: 1.8),
+              ),
+            ),
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: deepCharcoal,
+                foregroundColor: pureWhite,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
+            elevatedButtonTheme: ElevatedButtonThemeData(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: deepCharcoal,
+                foregroundColor: pureWhite,
+                elevation: 0,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
             ),
           ),
+          builder: (context, child) {
+            return Container(
+              color: const Color(0xFFF1F5F9),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: ClipRect(child: child),
+                ),
+              ),
+            );
+          },
+          home: const AuthGate(),
         );
       },
-      home: const AuthGate(),
     );
   }
 }
@@ -184,11 +197,13 @@ class _HomeShellState extends State<HomeShell> {
     ];
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: 66,
+        backgroundColor: Colors.white,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: const Color(0xFF1E293B)),
+          child: Container(height: 1, color: const Color(0xFFE2E8F0)),
         ),
         title: Row(
           children: [
@@ -197,11 +212,11 @@ class _HomeShellState extends State<HomeShell> {
               height: 38,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFFFFFBEB),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
-                  width: 1.5,
+                  color: const Color(0xFFF59E0B),
+                  width: 1.4,
                 ),
               ),
               child: ClipRRect(
@@ -212,95 +227,82 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'DIYA',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.t('app_name'),
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                Text(
-                  'BESCOM Bengaluru Civic Grid',
-                  style: TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                  Text(
+                    AppStrings.t('civic_subtitle'),
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFF10B981).withValues(alpha: 0.35),
-              ),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
-                SizedBox(width: 5),
-                Text(
-                  'LIVE',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF34D399),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
-            ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: LanguageSwitcherPill(),
           ),
         ],
       ),
       body: screens[_currentIndex],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0xFF1E293B), width: 1)),
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
         ),
         child: NavigationBar(
           height: 68,
-          backgroundColor: const Color(0xFF0F172A),
-          indicatorColor: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: const Color(0xFFFEF3C7),
           selectedIndex: _currentIndex,
           onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: Color(0xFFF59E0B)),
-              label: 'Home',
+              icon: const Icon(Icons.home_outlined, color: Color(0xFF64748B)),
+              selectedIcon:
+                  const Icon(Icons.home_rounded, color: Color(0xFFD97706)),
+              label: AppStrings.t('nav_home'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.add_a_photo_outlined),
-              selectedIcon:
-                  Icon(Icons.add_a_photo_rounded, color: Color(0xFFF59E0B)),
-              label: 'Report',
+              icon: const Icon(Icons.add_a_photo_outlined,
+                  color: Color(0xFF64748B)),
+              selectedIcon: const Icon(Icons.add_a_photo_rounded,
+                  color: Color(0xFFD97706)),
+              label: AppStrings.t('nav_report'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon:
-                  Icon(Icons.receipt_long_rounded, color: Color(0xFFF59E0B)),
-              label: 'My Tickets',
+              icon: const Icon(Icons.receipt_long_outlined,
+                  color: Color(0xFF64748B)),
+              selectedIcon: const Icon(Icons.receipt_long_rounded,
+                  color: Color(0xFFD97706)),
+              label: AppStrings.t('nav_tickets'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
+              icon: const Icon(Icons.person_outline_rounded,
+                  color: Color(0xFF64748B)),
               selectedIcon:
-                  Icon(Icons.person_rounded, color: Color(0xFFF59E0B)),
-              label: 'Profile',
+                  const Icon(Icons.person_rounded, color: Color(0xFFD97706)),
+              label: AppStrings.t('nav_profile'),
             ),
           ],
         ),
