@@ -2,14 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bell,
-  Building2,
   CheckCheck,
   CheckCircle2,
   ClipboardList,
   Copy,
   Layers,
   LogOut,
-  MapPin,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -48,11 +46,11 @@ export default function App() {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDemoMode, setIsDemoMode] = useState(false);
-  const [toastAlert, setToastAlert] = useState(null);
+  const [newCasePopup, setNewCasePopup] = useState(null);
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState(false);
   const [mergingClusterId, setMergingClusterId] = useState(null);
 
-  const lastNotifIdRef = useRef(null);
+  const lastMaxComplaintIdRef = useRef(null);
 
   const loadDashboardData = useCallback(
     async (silent = false) => {
@@ -68,24 +66,27 @@ export default function App() {
         fetchNotifications(zoneFilter),
       ]);
 
-      setComplaints(complaintsRes.data);
-      setAreaAnalytics(areasRes.data);
-      setNotifications(notifsRes);
+      const incoming = complaintsRes.data || [];
+      setComplaints(incoming);
+      setAreaAnalytics(areasRes.data || []);
+      setNotifications(notifsRes || []);
       setIsDemoMode(complaintsRes.isOfflineFallback || areasRes.isOfflineFallback);
 
-      // Trigger instant popup toast when a brand-new complaint or re-case arrives in this zone
-      if (notifsRes && notifsRes.length > 0) {
-        const newest = notifsRes[0];
+      // Detect any brand-new case registered from a mobile phone
+      if (incoming.length > 0) {
+        const maxId = Math.max(...incoming.map((c) => Number(c.id) || 0));
         if (
-          lastNotifIdRef.current !== null &&
-          newest.id > lastNotifIdRef.current &&
-          !newest.is_read
+          lastMaxComplaintIdRef.current !== null &&
+          maxId > lastMaxComplaintIdRef.current
         ) {
-          setToastAlert(newest);
+          const newestCase = incoming.find((c) => Number(c.id) === maxId);
+          if (newestCase) {
+            setNewCasePopup(newestCase);
+          }
         }
-        lastNotifIdRef.current = newest.id;
-      } else if (lastNotifIdRef.current === null) {
-        lastNotifIdRef.current = 0;
+        lastMaxComplaintIdRef.current = maxId;
+      } else if (lastMaxComplaintIdRef.current === null) {
+        lastMaxComplaintIdRef.current = 0;
       }
 
       if (!silent) setIsLoading(false);
@@ -96,7 +97,7 @@ export default function App() {
   // Initial load + automatic 3-second real-time sync
   useEffect(() => {
     if (!session) return;
-    lastNotifIdRef.current = null;
+    lastMaxComplaintIdRef.current = null;
     loadDashboardData(false);
 
     const interval = setInterval(() => {
@@ -110,7 +111,7 @@ export default function App() {
     setSession(authSession);
     setActiveTab('ALL');
     setSelectedComplaint(null);
-    setToastAlert(null);
+    setNewCasePopup(null);
     setSelectedArea(
       authSession.role === 'AREA' ? authSession.subDivisionName : null
     );
@@ -120,7 +121,7 @@ export default function App() {
     setSession(null);
     setSelectedArea(null);
     setSelectedComplaint(null);
-    setToastAlert(null);
+    setNewCasePopup(null);
   };
 
   // Scope complaints to logged-in Area In-Charge (or entire Bengaluru for Chief)
@@ -129,7 +130,12 @@ export default function App() {
     return complaints.filter((c) => {
       const cArea = (c.area || '').toLowerCase();
       const sArea = (session.subDivisionName || '').toLowerCase();
-      return cArea === sArea || cArea.includes(sArea.split('&')[0].trim());
+      const firstToken = sArea.split(/[/&]/)[0].trim();
+      return (
+        cArea === sArea ||
+        cArea.includes(firstToken) ||
+        sArea.includes(cArea.split(/[/&]/)[0].trim())
+      );
     });
   }, [complaints, session]);
 
@@ -203,7 +209,6 @@ export default function App() {
     });
   }, [jurisdictionComplaints, session, activeTab, selectedArea, aiDuplicateClusters]);
 
-  // Officer verifies AI suggestion and merges the cluster into 1 unified ticket
   const handleVerifyAndMerge = async (cluster) => {
     setMergingClusterId(cluster.primary.id);
     try {
@@ -251,6 +256,73 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Separate Floating "New Case Registered" Pop-Up Banner */}
+      {newCasePopup && (
+        <div className="fixed top-5 right-5 z-50 w-full max-w-md px-4 sm:px-0">
+          <div className="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                  <Bell className="w-5 h-5" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+                      New Case Registered • Ticket #{newCasePopup.id}
+                    </p>
+                  </div>
+                  <p className="text-sm font-extrabold text-white mt-0.5">
+                    {newCasePopup.area}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewCasePopup(null)}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-2.5 bg-slate-800/90 rounded-xl p-2.5 text-xs space-y-1 border border-slate-700">
+              <p className="text-slate-200">
+                <span className="text-slate-400">Citizen:</span>{' '}
+                <strong className="text-amber-300">
+                  {newCasePopup.citizen_name || 'Citizen'}
+                </strong>{' '}
+                ({newCasePopup.citizen_contact})
+              </p>
+              <p className="text-slate-300 line-clamp-2">
+                {newCasePopup.description}
+              </p>
+            </div>
+
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setNewCasePopup(null)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedComplaint(newCasePopup);
+                  setActiveTab('NEW_CASES');
+                  setNewCasePopup(null);
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer"
+              >
+                Inspect & Dispatch
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Karnataka Amber-Red Top Accent Bar */}
       <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-red-600" />
 
@@ -284,7 +356,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Live Zone Notification Bell */}
             <button
               type="button"
               onClick={handleOpenNotifications}
@@ -321,46 +392,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      {/* Live Incoming Complaint / Re-Case Toast Banner */}
-      {toastAlert && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-          <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-3.5 shadow-md flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-500 text-white">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                  {toastAlert.title}
-                </p>
-                <p className="text-xs text-slate-800 font-medium mt-0.5">
-                  {toastAlert.message}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('NEW_CASES');
-                  setToastAlert(null);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-amber-600 cursor-pointer"
-              >
-                Inspect Case
-              </button>
-              <button
-                type="button"
-                onClick={() => setToastAlert(null)}
-                className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Collapsible Live Zone Notification Feed */}
       {isNotifDrawerOpen && (
@@ -420,7 +451,6 @@ export default function App() {
             </p>
           </div>
 
-          {/* Clean Streetlamp Graphic */}
           <div className="shrink-0 bg-amber-50/70 border border-amber-200/80 rounded-xl px-5 py-3 flex items-center gap-4">
             <svg viewBox="0 0 80 72" className="w-16 h-14" fill="none">
               <circle cx="52" cy="28" r="20" fill="#FDE68A" fillOpacity="0.65" />

@@ -17,6 +17,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
   List<dynamic> _complaints = [];
   bool _isLoading = true;
   String _selectedFilter = 'All';
+  String _citizenName = 'Citizen';
   Timer? _pollTimer;
 
   final _filters = <String>['All', 'Pending', 'Assigned', 'Resolved'];
@@ -36,12 +37,29 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
     super.dispose();
   }
 
+  String _resolvePhotoUrl(Map<String, dynamic> item) {
+    final raw = (item['photo_url'] ?? item['image_url'] ?? item['photo'] ?? '')
+        .toString()
+        .trim();
+    if (raw.isEmpty) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    final cleanBase = ApiConfig.baseUrl.endsWith('/')
+        ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
+        : ApiConfig.baseUrl;
+    final cleanPath = raw.startsWith('/') ? raw : '/$raw';
+    return '$cleanBase$cleanPath';
+  }
+
   Future<void> _loadComplaints({bool initial = false}) async {
     if (initial && mounted) setState(() => _isLoading = true);
 
     try {
       final prefs = await SharedPreferences.getInstance();
       final contact = prefs.getString('citizen_contact') ?? '';
+      final storedName = prefs.getString('citizen_name') ?? 'Citizen';
+      if (mounted && storedName.isNotEmpty) {
+        setState(() => _citizenName = storedName);
+      }
       if (contact.isEmpty) {
         if (mounted) {
           setState(() {
@@ -279,6 +297,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                           final id = (item['id'] ?? '').toString();
                           final area = (item['area'] ?? '').toString();
                           final desc = (item['description'] ?? '').toString();
+                          final reporter = (item['citizen_name'] ?? _citizenName).toString();
                           final priority =
                               (item['priority'] ?? 'MODERATE').toString();
                           final status =
@@ -287,6 +306,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                               (item['assigned_technician'] ?? '').toString();
                           final createdAt =
                               (item['created_at'] ?? '').toString();
+                          final photoUrl = _resolvePhotoUrl(item);
 
                           final upperStatus = status.toUpperCase();
                           final canRecase = upperStatus == 'RESOLVED' ||
@@ -348,6 +368,15 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Reported by $reporter',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
                                 const SizedBox(height: 8),
                                 Text(
                                   desc,
@@ -356,6 +385,20 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                                     fontSize: 13,
                                   ),
                                 ),
+                                if (photoUrl.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.network(
+                                      photoUrl,
+                                      width: double.infinity,
+                                      height: 170,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const SizedBox.shrink(),
+                                    ),
+                                  ),
+                                ],
                                 if (tech.isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Container(
